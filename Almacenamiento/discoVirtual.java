@@ -7,9 +7,9 @@ import java.io.RandomAccessFile;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.Files;
-import java.util.Map;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.util.Map;
 
 public class discoVirtual implements AutoCloseable {
 
@@ -293,30 +293,84 @@ public class discoVirtual implements AutoCloseable {
         disco.getFD().sync();
     }
 
-    private void inicializarRaiz(VolumeControlBlock vcb, long particion,
-            long primerBloque, char[] contraseña) throws IOException {
-        escribirRegistroInicial(vcb, particion, FCB.RAIZ, FCB.DIRECTORIO, 0755,
-                primerBloque, Directorios.codificar(Map.of("root", FCB.HOME_ROOT)));
-        escribirRegistroInicial(vcb, particion, FCB.HOME_ROOT, FCB.DIRECTORIO, 0700,
-                -1, new byte[0]);
-        escribirRegistroInicial(vcb, particion, FCB.USUARIOS, FCB.REGISTRO_INTERNO, 0600,
-                primerBloque + 1, Usuarios.crearRoot(contraseña));
-        escribirRegistroInicial(vcb, particion, FCB.GRUPOS, FCB.REGISTRO_INTERNO, 0600,
-                primerBloque + 2, Grupos.crearRoot());
+    private void inicializarRaiz(
+        VolumeControlBlock vcb,
+        long particion,
+        long primerBloque,
+        char[] contraseña) throws IOException {
+
+    escribirRegistroInicial(
+            vcb, particion,
+            FCB.RAIZ,
+            FCB.DIRECTORIO,
+            0755,
+            primerBloque,
+            Directorios.codificar(
+                    Map.of("ROOT", FCB.HOME_ROOT)),
+            FCB.RAIZ);
+
+    escribirRegistroInicial(
+            vcb, particion,
+            FCB.HOME_ROOT,
+            FCB.DIRECTORIO,
+            0700,
+            -1,
+            new byte[0],
+            FCB.RAIZ);
+
+    escribirRegistroInicial(
+            vcb, particion,
+            FCB.USUARIOS,
+            FCB.REGISTRO_INTERNO,
+            0600,
+            primerBloque + 1,
+            Usuarios.crearRoot(contraseña),
+            -1);
+
+    escribirRegistroInicial(
+            vcb, particion,
+            FCB.GRUPOS,
+            FCB.REGISTRO_INTERNO,
+            0600,
+            primerBloque + 2,
+            Grupos.crearRoot(),
+            -1);
+}
+
+   private void escribirRegistroInicial(
+        VolumeControlBlock vcb,
+        long particion,
+        int id,
+        int tipo,
+        int permisos,
+        long bloque,
+        byte[] contenido,
+        int padre) throws IOException {
+
+    int cantidad = contenido.length == 0 ? 0 : 1;
+
+    if (contenido.length > vcb.getTamañoBloque()) {
+        throw new IOException(
+                "El registro inicial supera el tamaño de bloque");
     }
 
-    private void escribirRegistroInicial(VolumeControlBlock vcb, long particion,
-            int id, int tipo, int permisos, long bloque, byte[] contenido) throws IOException {
-        int cantidad = contenido.length == 0 ? 0 : 1;
-        if (contenido.length > vcb.getTamañoBloque()) {
-            throw new IOException("El registro inicial supera el tamaño de bloque");
-        }
-        if (cantidad > 0) {
-            escribir(particion + bloque * vcb.getTamañoBloque(), contenido);
-        }
-        new FCB(tipo, Usuarios.ROOT, Grupos.ROOT, permisos, bloque, cantidad, contenido.length)
-                .escribir(this, vcb, particion, id);
+    if (cantidad > 0) {
+        escribir(
+                particion + bloque * vcb.getTamañoBloque(),
+                contenido);
     }
+
+    new FCB(
+            tipo,
+            Usuarios.ROOT,
+            Grupos.ROOT,
+            permisos,
+            bloque,
+            cantidad,
+            contenido.length,
+            padre)
+            .escribir(this, vcb, particion, id);
+}
 
     public MBR leerMBR() throws IOException {
         verificarAbierto();
@@ -408,4 +462,134 @@ public class discoVirtual implements AutoCloseable {
             disco = null;
         }
     }
+
+    // se encarga de leer el bitmap del disco virutal, para reconocer bloques
+    // ocupados y libres
+    public byte[] leerBitMap() throws IOException {
+        VolumeControlBlock vcb = leerVCB();
+        long inicioParticion = leerMBR().getParticion().getInicioBytes();// se obtiene la posicion de inicio de la
+                                                                         // particion
+        long posicionBitmap = inicioParticion + vcb.getInicioBitmap() * vcb.getTamañoBloque();// se obtiene la posicion
+                                                                                              // del bitmap en el disco
+                                                                                              // virtual
+        int cantidadBytes = (int) (vcb.getCantidadBloquesBitmap() * vcb.getTamañoBloque());// se obtiene la cantidad de
+                                                                                           // bytes que ocupa el bitmap
+
+        return leer(posicionBitmap, cantidadBytes);
+    }
+
+    public void guardarBitmap(byte[] datos) throws IOException {
+        VolumeControlBlock vcb = leerVCB();// se obtiene el VCB del disco virtual
+        long inicioParticion = leerMBR().getParticion().getInicioBytes();// se obtiene la posicion de inicio de la
+                                                                         // particion
+        long posicionBitmap = inicioParticion + vcb.getInicioBitmap() * vcb.getTamañoBloque();
+        long tamanioEsperado = vcb.getCantidadBloquesBitmap() * vcb.getTamañoBloque();// se obtiene el tamaño esperado
+                                                                                      // del bitmap para verificar que
+                                                                                      // el tamaño del bitmap que se
+                                                                                      // quiere guardar es correcto
+        if (datos.length != tamanioEsperado) {
+            throw new IOException("El tamaño del bitmap no coincide con el esperado");
+        }
+        escribir(posicionBitmap, datos);
+    }
+
+    // se encarga de guardar el VCB en el disco virtual
+    private void GuardarVCB(VolumeControlBlock vcb) throws IOException {
+        verificarAbierto();// se verifica que el disco virtual este abierto para poder escribir en el
+                           // disco virtual
+        long inicioParticion = leerMBR().getParticion().getInicioBytes();
+        long posicionVCB = inicioParticion + TAMAÑO_SECTOR;
+        vcb.escribir(disco, posicionVCB);
+    }
+
+    /*
+     * ¿Qué hace?
+     * Reserva bloques contiguos y actualiza el disco.
+     *
+     * ¿Quién lo llama?
+     * La creación o modificación de archivos y directorios.
+     */
+    public synchronized long reservarBloques(int cantidad)
+            throws IOException {
+
+        VolumeControlBlock vcb = leerVCB();
+
+        if (vcb.getEstrategiaAsignacion() != 1) {
+            throw new IOException(
+                    "Estrategia todavía no implementada");
+        }
+
+        if (cantidad <= 0) {
+            throw new IllegalArgumentException(
+                    "Cantidad de bloques inválida");
+        }
+
+        if (cantidad > vcb.getBloquesLibres()) {
+            throw new IOException("Espacio insuficiente");
+        }
+
+        byte[] bitmap = leerBitMap();
+
+        long primerBloque = secuencial.reservar(
+                bitmap,
+                vcb.getInicioDatos(),
+                vcb.getTotalBloques(),
+                cantidad);
+
+        vcb.setBloquesLibres(
+                vcb.getBloquesLibres() - cantidad);
+
+        guardarBitmap(bitmap);
+        GuardarVCB(vcb);
+
+        disco.getFD().sync();
+
+        return primerBloque;
+    }
+
+    // Se encarga de liberar bloque contiguos y actualizar el disco virtual
+    public synchronized void liberarBloques(
+            long inicio, int cantidad) throws IOException {
+
+        VolumeControlBlock vcb = leerVCB();
+
+        if (vcb.getEstrategiaAsignacion() != 1) {
+            throw new IOException(
+                    "Estrategia todavía no implementada");
+        }
+
+        byte[] bitmap = leerBitMap();
+
+        secuencial.liberar(
+                bitmap,
+                vcb.getInicioDatos(),
+                vcb.getTotalBloques(),
+                inicio,
+                cantidad);
+
+        vcb.setBloquesLibres(
+                vcb.getBloquesLibres() + cantidad);
+
+        guardarBitmap(bitmap);
+        GuardarVCB(vcb);
+
+        disco.getFD().sync();
+    }
+
+    // Se encarga de calcular la posición de un bloque en el disco virtual
+    public long posicionBloque(long bloque)
+            throws IOException {
+
+        VolumeControlBlock vcb = leerVCB();
+
+        if (bloque < 0 || bloque >= vcb.getTotalBloques()) {
+            throw new IOException("Bloque fuera de rango");
+        }
+
+        long inicioParticion = leerMBR().getParticion().getInicioBytes();
+
+        return inicioParticion
+                + bloque * vcb.getTamañoBloque();
+    }
+
 }

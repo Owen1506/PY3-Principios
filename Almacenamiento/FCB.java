@@ -4,7 +4,7 @@ import java.io.IOException;
 import java.nio.ByteBuffer;
 
 public record FCB(int tipo, int propietario, int grupo, int permisos,
-        long primerBloque, int cantidadBloques, int longitud) {
+        long primerBloque, int cantidadBloques, int longitud, int padre) {
 
     public static final int RAIZ = 0;
     public static final int HOME_ROOT = 1;
@@ -19,7 +19,7 @@ public record FCB(int tipo, int propietario, int grupo, int permisos,
             throws IOException {
         ByteBuffer datos = ByteBuffer.allocate(TAM_REGISTRO);
         datos.putInt(FIRMA).putInt(tipo).putInt(propietario).putInt(grupo)
-                .putInt(permisos).putLong(primerBloque).putInt(cantidadBloques).putInt(longitud);
+                .putInt(permisos).putLong(primerBloque).putInt(cantidadBloques).putInt(longitud).putInt(padre);
         disco.escribir(posicion(volumen, particion, id), datos.array());
     }
 
@@ -30,8 +30,16 @@ public record FCB(int tipo, int propietario, int grupo, int permisos,
         if (datos.getInt() != FIRMA) {
             throw new IOException("FCB inexistente o inválido: " + id);
         }
-        return new FCB(datos.getInt(), datos.getInt(), datos.getInt(), datos.getInt(),
-                datos.getLong(), datos.getInt(), datos.getInt());
+       return new FCB(
+        datos.getInt(),  // tipo
+        datos.getInt(),  // propietario
+        datos.getInt(),  // grupo
+        datos.getInt(),  // permisos
+        datos.getLong(), // primerBloque
+        datos.getInt(),  // cantidadBloques
+        datos.getInt(),  // longitud
+        datos.getInt()   // padre
+);
     }
 
     public byte[] leerContenido(discoVirtual disco) throws IOException {
@@ -55,4 +63,57 @@ public record FCB(int tipo, int propietario, int grupo, int permisos,
         }
         return particion + volumen.getInicioFCB() * volumen.getTamañoBloque() + desplazamiento;
     }
+
+    public static int buscarLibre(discoVirtual disco)
+            throws IOException {
+
+        VolumeControlBlock vcb = disco.leerVCB();
+
+        long particion = disco.leerMBR().getParticion().getInicioBytes();// obtienen la particion del disco
+
+        long totalFCB = vcb.getCantidadBloquesFCB()// obtienen la cantidad de bloques del FCB y lo dividen entre el
+                                                   // tamaño del bloque para obtener el total de FCB
+                * vcb.getTamañoBloque()
+                / TAM_REGISTRO;
+
+        for (int id = 4; id < totalFCB; id++) {// recorre desde el id 4 hasta el total de FCB para buscar un FCB libre
+
+            long ubicacion = posicion(vcb, particion, id);
+
+            byte[] registro = disco.leer(ubicacion, TAM_REGISTRO);
+
+            ByteBuffer buffer = ByteBuffer.wrap(registro);// envuelve el registro en un ByteBuffer para poder leerlo
+
+            int firma = buffer.getInt();
+
+            if (firma == 0) {
+                return id;
+            }
+
+            if (firma != FIRMA) {
+                throw new IOException(
+                        "FCB corrupto: " + id);
+            }
+        }
+
+        throw new IOException("No hay FCB disponibles");
+    }
+
+    public static void limpiar(discoVirtual disco, int id)
+            throws IOException {
+
+        if (id < 4) {
+            throw new IOException("FCB protegido");// no se puede limpiar los FCB protegidos (raiz, home_root, usuarios,
+                                                   // grupos)
+        }
+
+        VolumeControlBlock vcb = disco.leerVCB();
+
+        long particion = disco.leerMBR().getParticion().getInicioBytes();
+
+        long ubicacion = posicion(vcb, particion, id);
+
+        disco.escribir(ubicacion, new byte[TAM_REGISTRO]);
+    }
+
 }

@@ -88,6 +88,12 @@ public class VolumeControlBlock {
     public long getInicioDatos() {
         return inicioDatos;
     }
+    public void setBloquesLibres(long bloquesLibres) {
+        if (bloquesLibres < 0 || bloquesLibres > totalBloques) {
+            throw new IllegalArgumentException("El número de bloques libres no puede ser negativo ni mayor que el total de bloques");
+        }
+        this.bloquesLibres = bloquesLibres;
+    }
 
     public void escribir(RandomAccessFile disco,
             long posicion)
