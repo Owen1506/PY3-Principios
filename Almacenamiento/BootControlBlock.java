@@ -2,6 +2,7 @@ package Almacenamiento;
 
 import java.io.IOException;
 import java.io.RandomAccessFile;
+
 /* Boot Control Block */
 public class BootControlBlock {
 
