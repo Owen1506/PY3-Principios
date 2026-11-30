@@ -1,5 +1,6 @@
 package Almacenamiento;
 
+import estrategiasAsignacion.EstrategiaAsignacion;
 import estrategiasAsignacion.secuencial;
 import java.io.File;
 import java.io.IOException;
@@ -26,8 +27,18 @@ public class discoVirtual implements AutoCloseable {
         crearDisco(Nombre, TamañoMB, null);
     }
 
-    private void crearDisco(String Nombre, long TamañoMB, Path directorio)
-            throws IOException {
+    /*
+     * ¿Qué hace?
+     * Crea el archivo físico que representa
+     * la unidad de almacenamiento virtual.
+     *
+     * ¿Quién lo llama?
+     * crearDisco() y formatear().
+     */
+    private synchronized void crearDisco(
+            String Nombre,
+            long TamañoMB,
+            Path directorio) throws IOException {
 
         if (disco != null) {
             throw new IllegalStateException(
@@ -44,31 +55,55 @@ public class discoVirtual implements AutoCloseable {
                     "El tamaño debe ser mayor que cero");
         }
 
-        File archivo = directorio == null
-                ? new File(Nombre)
-                : directorio.resolve(Nombre).toFile();
-
-        if (archivo.exists()) {
-            throw new IOException(
-                    "Ya existe un archivo con ese nombre");
-        }
+        Path archivo = directorio == null
+                ? Path.of(Nombre)
+                : directorio.resolve(Nombre);
 
         long tamañoBytes;
 
         try {
+
             tamañoBytes = Math.multiplyExact(
                     TamañoMB, 1024L * 1024L);
+
         } catch (ArithmeticException e) {
+
             throw new IllegalArgumentException(
-                    "El tamaño del disco es demasiado grande");
+                    "El tamaño del disco es demasiado grande", e);
         }
 
-        RandomAccessFile nuevo = new RandomAccessFile(archivo, "rw");
+        // Crear únicamente si el archivo no existe.
+        Files.createFile(archivo);
+
+        RandomAccessFile nuevo = null;
 
         try {
+
+            nuevo = new RandomAccessFile(
+                    archivo.toFile(), "rw");
+
             nuevo.setLength(tamañoBytes);
-        } catch (IOException e) {
-            nuevo.close();
+
+        } catch (IOException | RuntimeException e) {
+
+            if (nuevo != null) {
+
+                try {
+                    nuevo.close();
+                } catch (IOException error) {
+                    e.addSuppressed(error);
+                }
+            }
+
+            try {
+
+                Files.deleteIfExists(archivo);
+
+            } catch (IOException error) {
+
+                e.addSuppressed(error);
+            }
+
             throw e;
         }
 
@@ -181,6 +216,12 @@ public class discoVirtual implements AutoCloseable {
             throw new IllegalArgumentException(
                     "Estrategia de asignacion invalida");
         }
+        if (estrategia != 1) {
+
+            throw new IOException(
+                    "La estrategia seleccionada "
+                            + "todavía no está implementada");
+        }
 
         if (nombre == null ||
                 nombre.getBytes(StandardCharsets.UTF_8).length > 64) {
@@ -234,15 +275,10 @@ public class discoVirtual implements AutoCloseable {
             throw new IllegalArgumentException("El bitmap es demasiado grande");
         }
         byte[] bitmap = new byte[(int) tamañoBitmap];
-        secuencial.marcar(bitmap, 0, inicioDatos, true);
 
-        long primerBloqueInicial = -1;
+        BitMap.marcar(bitmap, 0, inicioDatos, true);
+
         long libres = totalBloques - inicioDatos;
-        if (contraseña != null) {
-            // El HOME vacío tiene un FCB y se le asignarán datos al recibir entradas.
-            primerBloqueInicial = secuencial.reservar(bitmap, inicioDatos, totalBloques, 3);
-            libres -= 3;
-        }
 
         // Crear el archivo físico.
         crearDisco(nombre, tamañoMB, directorio);
@@ -288,89 +324,107 @@ public class discoVirtual implements AutoCloseable {
         disco.seek(posicionBitmap);
         disco.write(bitmap);
         if (contraseña != null) {
-            inicializarRaiz(vcb, particion.getInicioBytes(), primerBloqueInicial, contraseña);
+            inicializarRaiz(
+                    vcb,
+                    particion.getInicioBytes(),
+                    contraseña);
         }
         disco.getFD().sync();
     }
 
+    /*
+     * ¿Qué hace?
+     * Inicializa los FCB y contenidos necesarios
+     * para el funcionamiento del sistema de archivos.
+     *
+     * ¿Quién lo llama?
+     * formatear().
+     */
     private void inicializarRaiz(
-        VolumeControlBlock vcb,
-        long particion,
-        long primerBloque,
-        char[] contraseña) throws IOException {
+            VolumeControlBlock vcb,
+            long particion,
+            char[] contraseña) throws IOException {
 
-    escribirRegistroInicial(
-            vcb, particion,
-            FCB.RAIZ,
-            FCB.DIRECTORIO,
-            0755,
-            primerBloque,
-            Directorios.codificar(
-                    Map.of("ROOT", FCB.HOME_ROOT)),
-            FCB.RAIZ);
+        escribirRegistroInicial(
+                vcb,
+                particion,
+                FCB.RAIZ,
+                FCB.DIRECTORIO,
+                0755,
+                FCB.RAIZ);
 
-    escribirRegistroInicial(
-            vcb, particion,
-            FCB.HOME_ROOT,
-            FCB.DIRECTORIO,
-            0700,
-            -1,
-            new byte[0],
-            FCB.RAIZ);
+        escribirRegistroInicial(
+                vcb,
+                particion,
+                FCB.HOME_ROOT,
+                FCB.DIRECTORIO,
+                0700,
+                FCB.RAIZ);
 
-    escribirRegistroInicial(
-            vcb, particion,
-            FCB.USUARIOS,
-            FCB.REGISTRO_INTERNO,
-            0600,
-            primerBloque + 1,
-            Usuarios.crearRoot(contraseña),
-            -1);
+        escribirRegistroInicial(
+                vcb,
+                particion,
+                FCB.USUARIOS,
+                FCB.REGISTRO_INTERNO,
+                0600,
+                -1);
 
-    escribirRegistroInicial(
-            vcb, particion,
-            FCB.GRUPOS,
-            FCB.REGISTRO_INTERNO,
-            0600,
-            primerBloque + 2,
-            Grupos.crearRoot(),
-            -1);
-}
+        escribirRegistroInicial(
+                vcb,
+                particion,
+                FCB.GRUPOS,
+                FCB.REGISTRO_INTERNO,
+                0600,
+                -1);
 
-   private void escribirRegistroInicial(
-        VolumeControlBlock vcb,
-        long particion,
-        int id,
-        int tipo,
-        int permisos,
-        long bloque,
-        byte[] contenido,
-        int padre) throws IOException {
+        // Guardar contenido del directorio raíz.
+        Contenido.guardar(
+                this,
+                FCB.RAIZ,
+                Directorios.codificar(
+                        Map.of("ROOT", FCB.HOME_ROOT)));
 
-    int cantidad = contenido.length == 0 ? 0 : 1;
+        // Guardar el registro de usuarios.
+        Contenido.guardar(
+                this,
+                FCB.USUARIOS,
+                Usuarios.crearRoot(contraseña));
 
-    if (contenido.length > vcb.getTamañoBloque()) {
-        throw new IOException(
-                "El registro inicial supera el tamaño de bloque");
+        // Guardar el registro de grupos.
+        Contenido.guardar(
+                this,
+                FCB.GRUPOS,
+                Grupos.crearRoot());
     }
 
-    if (cantidad > 0) {
-        escribir(
-                particion + bloque * vcb.getTamañoBloque(),
-                contenido);
-    }
+    /*
+     * ¿Qué hace?
+     * Crea un FCB inicial sin bloques asignados.
+     *
+     * ¿Quién lo llama?
+     * inicializarRaiz().
+     */
+    private void escribirRegistroInicial(
+            VolumeControlBlock vcb,
+            long particion,
+            int id,
+            int tipo,
+            int permisos,
+            int padre) throws IOException {
 
-    new FCB(
-            tipo,
-            Usuarios.ROOT,
-            Grupos.ROOT,
-            permisos,
-            bloque,
-            cantidad,
-            contenido.length,
-            padre)
-            .escribir(this, vcb, particion, id);
-}
+        FCB nuevo = new FCB(
+                tipo,
+                Usuarios.ROOT,
+                Grupos.ROOT,
+                permisos,
+                -1,
+                0,
+                0,
+                padre);
+
+        nuevo.escribir(
+                this, vcb, particion, id);
+    }
 
     public MBR leerMBR() throws IOException {
         verificarAbierto();
@@ -399,8 +453,9 @@ public class discoVirtual implements AutoCloseable {
                 particion.getInicioBytes() + TAMAÑO_SECTOR);
     }
 
-    public byte[] leer(long posicion, int cantidad)
-            throws IOException {
+    public synchronized byte[] leer(
+            long posicion,
+            int cantidad) throws IOException {
 
         verificarRango(posicion, cantidad);
 
@@ -412,10 +467,12 @@ public class discoVirtual implements AutoCloseable {
         return datos;
     }
 
-    public void escribir(long posicion, byte[] datos)
-            throws IOException {
+    public synchronized void escribir(
+            long posicion,
+            byte[] datos) throws IOException {
 
         if (datos == null) {
+
             throw new IllegalArgumentException(
                     "No hay datos para escribir");
         }
@@ -512,68 +569,23 @@ public class discoVirtual implements AutoCloseable {
     public synchronized long reservarBloques(int cantidad)
             throws IOException {
 
-        VolumeControlBlock vcb = leerVCB();
+        return obtenerEstrategia().reservar(this, cantidad);
+    }
 
-        if (vcb.getEstrategiaAsignacion() != 1) {
-            throw new IOException(
-                    "Estrategia todavía no implementada");
-        }
+    public synchronized void sincronizar()
+            throws IOException {
 
-        if (cantidad <= 0) {
-            throw new IllegalArgumentException(
-                    "Cantidad de bloques inválida");
-        }
-
-        if (cantidad > vcb.getBloquesLibres()) {
-            throw new IOException("Espacio insuficiente");
-        }
-
-        byte[] bitmap = leerBitMap();
-
-        long primerBloque = secuencial.reservar(
-                bitmap,
-                vcb.getInicioDatos(),
-                vcb.getTotalBloques(),
-                cantidad);
-
-        vcb.setBloquesLibres(
-                vcb.getBloquesLibres() - cantidad);
-
-        guardarBitmap(bitmap);
-        GuardarVCB(vcb);
+        verificarAbierto();
 
         disco.getFD().sync();
-
-        return primerBloque;
     }
 
     // Se encarga de liberar bloque contiguos y actualizar el disco virtual
     public synchronized void liberarBloques(
-            long inicio, int cantidad) throws IOException {
+            long inicio,
+            int cantidad) throws IOException {
 
-        VolumeControlBlock vcb = leerVCB();
-
-        if (vcb.getEstrategiaAsignacion() != 1) {
-            throw new IOException(
-                    "Estrategia todavía no implementada");
-        }
-
-        byte[] bitmap = leerBitMap();
-
-        secuencial.liberar(
-                bitmap,
-                vcb.getInicioDatos(),
-                vcb.getTotalBloques(),
-                inicio,
-                cantidad);
-
-        vcb.setBloquesLibres(
-                vcb.getBloquesLibres() + cantidad);
-
-        guardarBitmap(bitmap);
-        GuardarVCB(vcb);
-
-        disco.getFD().sync();
+        obtenerEstrategia().liberar(this, inicio, cantidad);
     }
 
     // Se encarga de calcular la posición de un bloque en el disco virtual
@@ -590,6 +602,60 @@ public class discoVirtual implements AutoCloseable {
 
         return inicioParticion
                 + bloque * vcb.getTamañoBloque();
+    }
+
+    /*
+     * ¿Qué hace?
+     * Guarda el bitmap y actualiza el contador
+     * de bloques libres del volumen.
+     *
+     * ¿Quién lo llama?
+     * Las estrategias de asignación.
+     */
+    public synchronized void actualizarBitmap(
+            byte[] mapa,
+            int variacion) throws IOException {
+
+        VolumeControlBlock vcb = leerVCB();
+
+        long libres = vcb.getBloquesLibres() + variacion;
+
+        if (libres < 0
+                || libres > vcb.getTotalBloques()
+                        - vcb.getInicioDatos()) {
+
+            throw new IOException(
+                    "Cantidad de bloques libres inválida");
+        }
+
+        vcb.setBloquesLibres(libres);
+
+        guardarBitmap(mapa);
+
+        GuardarVCB(vcb);
+
+        sincronizar();
+    }
+
+    /*
+     * ¿Qué hace?
+     * Selecciona la estrategia configurada en el VCB.
+     *
+     * ¿Quién lo llama?
+     * Contenido y FCB.
+     */
+    public EstrategiaAsignacion obtenerEstrategia()
+            throws IOException {
+
+        switch (leerVCB().getEstrategiaAsignacion()) {
+
+            case 1:
+                return new secuencial();
+
+            default:
+                throw new IOException(
+                        "Estrategia todavía no implementada");
+        }
     }
 
 }
