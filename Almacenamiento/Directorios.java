@@ -47,10 +47,11 @@ public class Directorios {
             int grupo) throws IOException {
 
         synchronized (disco) {
+
             nombre = normalizarNombre(nombre);
-            // Validar el nombre del directorio.
-            if (nombre == null
-                    || nombre.isBlank()
+
+            // Validar nombre.
+            if (nombre.isBlank()
                     || nombre.contains("/")
                     || nombre.equals(".")
                     || nombre.equals("..")
@@ -59,11 +60,12 @@ public class Directorios {
                 throw new IOException("Nombre inválido");
             }
 
-            // Obtener las entradas del directorio padre.
+            // Leer el directorio padre.
             Map<String, Integer> entradas = leer(disco, idPadre);
 
-            // Comprobar que el nombre no exista.
+            // Comprobar que no exista.
             if (entradas.containsKey(nombre)) {
+
                 throw new IOException(
                         "El directorio ya existe");
             }
@@ -71,7 +73,6 @@ public class Directorios {
             // Buscar un FCB disponible.
             int nuevoID = FCB.buscarLibre(disco);
 
-            // Obtener la información del disco.
             VolumeControlBlock vcb = disco.leerVCB();
 
             long particion = disco.leerMBR()
@@ -85,88 +86,106 @@ public class Directorios {
                     0755,
                     -1,
                     0,
-                    0,idPadre);
+                    0,
+                    idPadre);
 
-            // Guardar el nuevo FCB en el disco.
+            // Preparar las nuevas entradas.
+            entradas.put(nombre, nuevoID);
+
+            // Comprobar que se puedan codificar.
+            byte[] datos = codificar(entradas);
+
+            // Guardar el nuevo FCB.
             nuevo.escribir(
                     disco, vcb, particion, nuevoID);
 
-            // Agregar la referencia al directorio padre.
-            entradas.put(nombre, nuevoID);
+            disco.sincronizar();
 
-            // Guardar el directorio padre actualizado.
-            guardar(disco, idPadre, entradas);
+            try {
+
+                // Guardar el directorio padre actualizado.
+                Contenido.guardar(disco, idPadre, datos);
+
+            } catch (IOException error) {
+
+                try {
+
+                    // Comprobar el estado real del padre.
+                    Map<String, Integer> actuales = leer(disco, idPadre);
+
+                    // Limpiar el FCB si no está referenciado.
+                    if (!actuales.containsValue(nuevoID)) {
+
+                        FCB.limpiar(disco, nuevoID);
+
+                        disco.sincronizar();
+                    }
+
+                } catch (IOException errorRecuperacion) {
+
+                    error.addSuppressed(errorRecuperacion);
+                }
+
+                throw error;
+            }
 
             return nuevoID;
         }
     }
 
     // Decodifica un arreglo de bytes en un mapa de entradas de directorio.
-    public static Map<String, Integer> leer(discoVirtual disco, int id) throws IOException {
-        FCB directorio = FCB.leer(disco, id);
-        if (directorio.tipo() != FCB.DIRECTORIO) {
-            throw new IOException("El FCB indicado no es un directorio");
-        }
-        Map<String, Integer> entradas = new LinkedHashMap<>();
-        try (DataInputStream datos = new DataInputStream(
-                new ByteArrayInputStream(directorio.leerContenido(disco)))) {
-            while (datos.available() > 0) {
-                entradas.put(datos.readUTF(), datos.readInt());
+    public static Map<String, Integer> leer(
+            discoVirtual disco, int id) throws IOException {
+
+        synchronized (disco) {
+
+            FCB directorio = FCB.leer(disco, id);
+
+            if (directorio.tipo() != FCB.DIRECTORIO) {
+                throw new IOException(
+                        "El FCB indicado no es un directorio");
             }
+
+            Map<String, Integer> entradas = new LinkedHashMap<>();
+
+            byte[] contenido = Contenido.leer(disco, id);
+
+            try (DataInputStream datos = new DataInputStream(
+                    new ByteArrayInputStream(contenido))) {
+
+                while (datos.available() > 0) {
+
+                    entradas.put(
+                            datos.readUTF(),
+                            datos.readInt());
+                }
+            }
+
+            return entradas;
         }
-        return entradas;
     }
 
     // se encarga de guardar si hay nuevo contenido reserva mas
-    public static void guardar(discoVirtual disco, int id, Map<String, Integer> entradas)
+    public static void guardar(
+            discoVirtual disco,
+            int id,
+            Map<String, Integer> entradas)
             throws IOException {
-        FCB anterior = FCB.leer(disco, id);// recupera la info de la carpeta
 
-        if (anterior.tipo() != FCB.DIRECTORIO) {
-            throw new IOException(anterior + "  No es un directorio valido");
+        synchronized (disco) {
 
+            FCB fcb = FCB.leer(disco, id);
+
+            if (fcb.tipo() != FCB.DIRECTORIO) {
+
+                throw new IOException(
+                        "El elemento no es un directorio");
+            }
+
+            byte[] datos = codificar(entradas);
+
+            Contenido.guardar(disco, id, datos);
         }
-        VolumeControlBlock vcb = disco.leerVCB();
-        long particion = disco.leerMBR().getParticion().getInicioBytes();
-        byte[] contenido = codificar(entradas);// convierte la entrada en bytes
-
-        int tamañoBloque = vcb.getTamañoBloque();
-
-        int cantidadBloques = (int) ((contenido.length + (long) tamañoBloque - 1)
-                / tamañoBloque);
-
-        long primerBloque = -1;
-        // Se reservan nuevos bloques si hay contenido.
-        if (cantidadBloques > 0) {
-
-            primerBloque = disco.reservarBloques(
-                    cantidadBloques);
-
-            disco.escribir(
-                    disco.posicionBloque(primerBloque),
-                    contenido);
-        }
-        // Se construye el FCB actualizado si hay nuevo contenido
-        FCB actualizado = new FCB(
-                anterior.tipo(),
-                anterior.propietario(),
-                anterior.grupo(),
-                anterior.permisos(),
-                primerBloque,
-                cantidadBloques,
-                contenido.length, anterior.padre()
-            );
-
-        actualizado.escribir(disco, vcb, particion, id);
-
-        // Se liberan los bloques anteriores.
-        if (anterior.cantidadBloques() > 0) {
-
-            disco.liberarBloques(
-                    anterior.primerBloque(),
-                    anterior.cantidadBloques());
-        }
-
     }
 
 }

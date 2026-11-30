@@ -30,30 +30,26 @@ public record FCB(int tipo, int propietario, int grupo, int permisos,
         if (datos.getInt() != FIRMA) {
             throw new IOException("FCB inexistente o inválido: " + id);
         }
-       return new FCB(
-        datos.getInt(),  // tipo
-        datos.getInt(),  // propietario
-        datos.getInt(),  // grupo
-        datos.getInt(),  // permisos
-        datos.getLong(), // primerBloque
-        datos.getInt(),  // cantidadBloques
-        datos.getInt(),  // longitud
-        datos.getInt()   // padre
-);
+        return new FCB(
+                datos.getInt(), // tipo
+                datos.getInt(), // propietario
+                datos.getInt(), // grupo
+                datos.getInt(), // permisos
+                datos.getLong(), // primerBloque
+                datos.getInt(), // cantidadBloques
+                datos.getInt(), // longitud
+                datos.getInt() // padre
+        );
     }
 
-    public byte[] leerContenido(discoVirtual disco) throws IOException {
-        if (cantidadBloques == 0 && longitud == 0) {
-            return new byte[0];
+    public byte[] leerContenido(discoVirtual disco)
+            throws IOException {
+
+        synchronized (disco) {
+
+            return disco.obtenerEstrategia()
+                    .leer(disco, this);
         }
-        VolumeControlBlock volumen = disco.leerVCB();
-        long particion = disco.leerMBR().getParticion().getInicioBytes();
-        if (cantidadBloques <= 0 || longitud < 0 || primerBloque < volumen.getInicioDatos()
-                || primerBloque > volumen.getTotalBloques() - cantidadBloques
-                || longitud > (long) cantidadBloques * volumen.getTamañoBloque()) {
-            throw new IOException("El FCB contiene un rango de datos inválido");
-        }
-        return disco.leer(particion + primerBloque * volumen.getTamañoBloque(), longitud);
     }
 
     private static long posicion(VolumeControlBlock volumen, long particion, int id) {
@@ -114,6 +110,22 @@ public record FCB(int tipo, int propietario, int grupo, int permisos,
         long ubicacion = posicion(vcb, particion, id);
 
         disco.escribir(ubicacion, new byte[TAM_REGISTRO]);
+    }
+
+    public FCB actualizarContenido(
+            long bloque,
+            int cantidad,
+            int longitud) {
+
+        return new FCB(
+                tipo(),
+                propietario(),
+                grupo(),
+                permisos(),
+                bloque,
+                cantidad,
+                longitud,
+                padre());
     }
 
 }

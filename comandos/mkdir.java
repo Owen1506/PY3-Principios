@@ -3,7 +3,7 @@ package comandos;
 import Almacenamiento.*;
 import java.io.IOException;
 
-public class mkdir implements Comando {
+public class mkdir implements ComandoConPermisos {
 
     private final ContextoTerminal contexto;
 
@@ -12,31 +12,56 @@ public class mkdir implements Comando {
     }
 
     @Override
+    public ContextoTerminal getContexto() {
+        return contexto;
+    }
+
+    @Override
     public void ejecutar(String[] argumentos)
             throws IOException {
 
-        if (argumentos.length != 1) {
+        // Validar argumentos.
+        if (argumentos == null || argumentos.length == 0) {
 
             throw new IOException(
-                    "Uso: mkdir <nombre>");
+                    "Uso: mkdir <nombre> [nombre...]");
         }
-        FCB padre = FCB.leer(
-                contexto.getDisco(),
-                contexto.getDirectorioActual());
 
-        if (!permisos.tienePermiso(
-                padre,
-                contexto.getUsuarioActual(),
-                contexto.getGrupoActual(),
-                permisos.ESCRITURA | permisos.EJECUCION)) {
+        discoVirtual disco = contexto.getDisco();
 
-            throw new IOException("Permiso denegado");
+        synchronized (disco) {
+
+            int idPadre = contexto.getDirectorioActual();
+
+            int usuario = contexto.getUsuarioActual();
+
+            int grupo = contexto.getGrupoActual();
+
+            // Obtener el FCB del directorio padre.
+            FCB padre = FCB.leer(disco, idPadre);
+
+            // Verificar que sea un directorio.
+            if (padre.tipo() != FCB.DIRECTORIO) {
+
+                throw new IOException(
+                        "El elemento actual no es un directorio");
+            }
+
+            // Verificar permisos de escritura y ejecución.
+            verificarPermiso(
+                    padre,
+                    permisos.ESCRITURA | permisos.EJECUCION);
+
+            // Crear cada directorio solicitado.
+            for (String nombre : argumentos) {
+
+                Directorios.crearDirectorio(
+                        disco,
+                        idPadre,
+                        nombre,
+                        usuario,
+                        grupo);
+            }
         }
-        Directorios.crearDirectorio(
-                contexto.getDisco(),
-                contexto.getDirectorioActual(),
-                argumentos[0],
-                contexto.getUsuarioActual(),
-                contexto.getGrupoActual());
     }
 }

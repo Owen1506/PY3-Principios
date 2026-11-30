@@ -40,8 +40,6 @@ public class permisos {
         return (disponibles & permiso) == permiso;
     }
 
-
-    
     public static boolean puedeLeer(
             FCB fcb, int usuario, int grupo) {
 

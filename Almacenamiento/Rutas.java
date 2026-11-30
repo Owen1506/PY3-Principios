@@ -1,5 +1,6 @@
 package Almacenamiento;
 
+import comandos.ContextoTerminal;
 import java.io.IOException;
 import java.util.HashSet;
 import java.util.Map;
@@ -13,7 +14,7 @@ public class Rutas {
     public static int buscarEntrada(
             discoVirtual disco,
             int directorio,
-            String nombre) throws IOException {
+            String nombre, int usuario, int grupo) throws IOException {
 
         synchronized (disco) {
 
@@ -37,9 +38,14 @@ public class Rutas {
 
     // Implmenta buscar entrada n veces para hallar la ruta
     public static int resolver(
-            discoVirtual disco,
-            int directorioActual,
+            ContextoTerminal contexto,
             String ruta) throws IOException {
+
+        discoVirtual disco = contexto.getDisco();
+
+        int directorioActual = contexto.getDirectorioActual();
+        int usuario = contexto.getUsuarioActual();
+        int grupo = contexto.getGrupoActual();
 
         synchronized (disco) {
 
@@ -63,10 +69,15 @@ public class Rutas {
                     continue;
                 }
 
-                if (FCB.leer(disco, actual).tipo() != FCB.DIRECTORIO) {
+                FCB fcb = FCB.leer(disco, actual);
 
+                if (fcb.tipo() != FCB.DIRECTORIO) {
                     throw new IOException(
                             "El elemento no es un directorio");
+                }
+
+                if (!permisos.puedeEjecutar(fcb, usuario, grupo)) {
+                    throw new IOException("Permiso denegado");
                 }
 
                 if (parte.equals(".")) {
@@ -74,13 +85,10 @@ public class Rutas {
                 }
 
                 if (parte.equals("..")) {
-
                     actual = buscarPadre(disco, actual);
-
                 } else {
-
                     actual = buscarEntrada(
-                            disco, actual, parte);
+                            disco, actual, parte, usuario, grupo);
                 }
             }
 
@@ -88,7 +96,6 @@ public class Rutas {
 
             if (ruta.endsWith("/")
                     && encontrado.tipo() != FCB.DIRECTORIO) {
-
                 throw new IOException(
                         "La ruta no corresponde a un directorio");
             }
