@@ -133,6 +133,66 @@ public class Directorios {
         }
     }
 
+    public static int crearArchivo(
+            discoVirtual disco,
+            int idPadre,
+            String nombre,
+            int propietario,
+            int grupo) throws IOException {
+
+        synchronized (disco) {
+            nombre = normalizarNombre(nombre);
+            if (nombre.isBlank()
+                    || nombre.contains("/")
+                    || nombre.equals(".")
+                    || nombre.equals("..")
+                    || nombre.indexOf('\0') >= 0) {
+                throw new IOException("Nombre inválido");
+            }
+
+            Map<String, Integer> entradas = leer(disco, idPadre);
+            if (entradas.containsKey(nombre)) {
+                throw new IOException("El elemento ya existe: " + nombre);
+            }
+
+            int nuevoID = FCB.buscarLibre(disco);
+            VolumeControlBlock vcb = disco.leerVCB();
+            long particion = disco.leerMBR().getParticion().getInicioBytes();
+
+            FCB nuevo = new FCB(
+                    FCB.ARCHIVO,
+                    propietario,
+                    grupo,
+                    0644,
+                    -1,
+                    0,
+                    0,
+                    idPadre);
+
+            entradas.put(nombre, nuevoID);
+            byte[] datos = codificar(entradas);
+            nuevo.escribir(disco, vcb, particion, nuevoID);
+            disco.sincronizar();
+
+            try {
+                Contenido.guardar(disco, idPadre, datos);
+            } catch (IOException error) {
+                try {
+                    Map<String, Integer> actuales = leer(disco, idPadre);
+                    if (!actuales.containsValue(nuevoID)) {
+                        FCB.limpiar(disco, nuevoID);
+                        disco.sincronizar();
+                    }
+                } catch (IOException errorRecuperacion) {
+                    error.addSuppressed(errorRecuperacion);
+                }
+                throw error;
+            }
+
+            return nuevoID;
+        }
+    }
+
     // Decodifica un arreglo de bytes en un mapa de entradas de directorio.
     public static Map<String, Integer> leer(
             discoVirtual disco, int id) throws IOException {

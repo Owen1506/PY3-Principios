@@ -10,6 +10,7 @@ public record FCB(int tipo, int propietario, int grupo, int permisos,
     public static final int HOME_ROOT = 1;
     public static final int USUARIOS = 2;
     public static final int GRUPOS = 3;
+    public static final int ARCHIVO = 0;
     public static final int DIRECTORIO = 1;
     public static final int REGISTRO_INTERNO = 2;
     private static final int FIRMA = 0x46434231;
