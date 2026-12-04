@@ -5,7 +5,9 @@ import comandos.cd;
 import comandos.format;
 import comandos.ls;
 import comandos.mkdir;
+import comandos.mv;
 import comandos.pwd;
+import comandos.rm;
 import comandos.touch;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -137,6 +139,10 @@ public class terminal {
                         new touch(contexto).ejecutar(argumentos);
                     case "cat" ->
                         new cat(contexto).ejecutar(argumentos);
+                    case "rm" ->
+                        new rm(contexto).ejecutar(argumentos);
+                    case "mv" ->
+                        new mv(contexto).ejecutar(argumentos);
                     default ->
                         System.out.println(
                                 "Comando no implementado: " + comando);
@@ -160,6 +166,8 @@ public class terminal {
         System.out.println("  cd <directorio>");
         System.out.println("  touch <archivo> [archivo...]");
         System.out.println("  cat <archivo>");
+        System.out.println("  rm [-R] <ruta> [ruta...]");
+        System.out.println("  mv <origen> <destino>");
         System.out.println("  clear");
         System.out.println("  help");
         System.out.println("  exit");

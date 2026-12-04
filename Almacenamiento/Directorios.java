@@ -5,9 +5,11 @@ import java.io.ByteArrayOutputStream;
 import java.io.DataInputStream;
 import java.io.DataOutputStream;
 import java.io.IOException;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 
 public class Directorios {
     // Codifica un mapa de entradas de directorio en un arreglo de bytes.
@@ -245,6 +247,186 @@ public class Directorios {
             byte[] datos = codificar(entradas);
 
             Contenido.guardar(disco, id, datos);
+        }
+    }
+
+    public static void eliminarEntrada(
+            discoVirtual disco,
+            int idPadre,
+            String nombre) throws IOException {
+
+        synchronized (disco) {
+            String normalizado = normalizarNombre(nombre);
+            Map<String, Integer> entradas = leer(disco, idPadre);
+            Integer id = entradas.get(normalizado);
+            if (id == null) {
+                throw new IOException("No existe el elemento: " + nombre);
+            }
+            if (id < 4) {
+                throw new IOException("No se puede eliminar una estructura protegida");
+            }
+
+            FCB elemento = FCB.leer(disco, id);
+            if (elemento.tipo() == FCB.DIRECTORIO
+                    && !leer(disco, id).isEmpty()) {
+                throw new IOException("El directorio no está vacío");
+            }
+            if (elemento.tipo() != FCB.ARCHIVO
+                    && elemento.tipo() != FCB.DIRECTORIO) {
+                throw new IOException("No se puede eliminar este tipo de elemento");
+            }
+
+            entradas.remove(normalizado);
+            guardar(disco, idPadre, entradas);
+            Contenido.liberar(disco, id);
+            FCB.limpiar(disco, id);
+            disco.sincronizar();
+        }
+    }
+
+    public static void moverEntrada(
+            discoVirtual disco,
+            int idPadreOrigen,
+            String nombreOrigen,
+            int idPadreDestino,
+            String nombreDestino) throws IOException {
+
+        synchronized (disco) {
+            String origenNormalizado = normalizarNombre(nombreOrigen);
+            String destinoNormalizado = normalizarNombre(nombreDestino);
+            validarNombreEntrada(destinoNormalizado);
+
+            Map<String, Integer> origen = leer(disco, idPadreOrigen);
+            Integer idElemento = origen.get(origenNormalizado);
+            if (idElemento == null) {
+                throw new IOException("No existe el elemento: " + nombreOrigen);
+            }
+            if (idElemento < 4) {
+                throw new IOException("No se puede mover una estructura protegida");
+            }
+
+            Map<String, Integer> destino = idPadreOrigen == idPadreDestino
+                    ? origen
+                    : leer(disco, idPadreDestino);
+            Map<String, Integer> origenOriginal = new LinkedHashMap<>(origen);
+            Map<String, Integer> destinoOriginal = idPadreOrigen == idPadreDestino
+                    ? origenOriginal
+                    : new LinkedHashMap<>(destino);
+
+            if (idPadreOrigen == idPadreDestino
+                    && origenNormalizado.equals(destinoNormalizado)) {
+                return;
+            }
+            if (destino.containsKey(destinoNormalizado)) {
+                throw new IOException("El destino ya existe: " + nombreDestino);
+            }
+
+            FCB elemento = FCB.leer(disco, idElemento);
+            if (elemento.tipo() != FCB.ARCHIVO
+                    && elemento.tipo() != FCB.DIRECTORIO) {
+                throw new IOException("No se puede mover este tipo de elemento");
+            }
+            if (elemento.tipo() == FCB.DIRECTORIO
+                    && contieneDirectorio(disco, idElemento, idPadreDestino)) {
+                throw new IOException(
+                        "No se puede mover un directorio dentro de sí mismo");
+            }
+
+            int padreAnterior = elemento.padre();
+            FCB actualizado = elemento.actualizarPadre(idPadreDestino);
+            VolumeControlBlock vcb = disco.leerVCB();
+            long particion = disco.leerMBR().getParticion().getInicioBytes();
+
+            if (idPadreOrigen == idPadreDestino) {
+                origen.remove(origenNormalizado);
+                origen.put(destinoNormalizado, idElemento);
+                try {
+                    guardar(disco, idPadreOrigen, origen);
+                } catch (IOException error) {
+                    try {
+                        guardar(disco, idPadreOrigen, origenOriginal);
+                    } catch (IOException errorRecuperacion) {
+                        error.addSuppressed(errorRecuperacion);
+                    }
+                    throw error;
+                }
+            } else {
+                destino.put(destinoNormalizado, idElemento);
+                actualizado.escribir(disco, vcb, particion, idElemento);
+                try {
+                    guardar(disco, idPadreDestino, destino);
+                    origen.remove(origenNormalizado);
+                    guardar(disco, idPadreOrigen, origen);
+                } catch (IOException error) {
+                    IOException errorRecuperacion = null;
+                    try {
+                        guardar(disco, idPadreDestino, destinoOriginal);
+                    } catch (IOException fallo) {
+                        errorRecuperacion = fallo;
+                    }
+                    try {
+                        guardar(disco, idPadreOrigen, origenOriginal);
+                    } catch (IOException fallo) {
+                        if (errorRecuperacion == null) {
+                            errorRecuperacion = fallo;
+                        } else {
+                            errorRecuperacion.addSuppressed(fallo);
+                        }
+                    }
+                    try {
+                        elemento.actualizarPadre(padreAnterior)
+                                .escribir(disco, vcb, particion, idElemento);
+                        disco.sincronizar();
+                    } catch (IOException fallo) {
+                        if (errorRecuperacion == null) {
+                            errorRecuperacion = fallo;
+                        } else {
+                            errorRecuperacion.addSuppressed(fallo);
+                        }
+                    }
+                    if (errorRecuperacion != null) {
+                        error.addSuppressed(errorRecuperacion);
+                    }
+                    throw error;
+                }
+            }
+
+            disco.sincronizar();
+        }
+    }
+
+    private static void validarNombreEntrada(String nombre) throws IOException {
+        if (nombre.isBlank()
+                || nombre.contains("/")
+                || nombre.equals(".")
+                || nombre.equals("..")
+                || nombre.indexOf('\0') >= 0) {
+            throw new IOException("Nombre inválido");
+        }
+    }
+
+    private static boolean contieneDirectorio(
+            discoVirtual disco,
+            int idDirectorio,
+            int idBuscado) throws IOException {
+
+        int actual = idBuscado;
+        Set<Integer> visitados = new HashSet<>();
+        while (true) {
+            if (actual == idDirectorio) {
+                return true;
+            }
+            if (actual == FCB.RAIZ) {
+                return false;
+            }
+            if (!visitados.add(actual)) {
+                throw new IOException("Ciclo detectado en los directorios");
+            }
+            FCB fcb = FCB.leer(disco, actual);
+            if (fcb.tipo() != FCB.DIRECTORIO || fcb.padre() == actual) {
+                throw new IOException("Estructura de directorios inválida");
+            }
+            actual = fcb.padre();
         }
     }
 

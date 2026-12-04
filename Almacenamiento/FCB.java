@@ -129,4 +129,16 @@ public record FCB(int tipo, int propietario, int grupo, int permisos,
                 padre());
     }
 
+    public FCB actualizarPadre(int nuevoPadre) {
+        return new FCB(
+                tipo(),
+                propietario(),
+                grupo(),
+                permisos(),
+                primerBloque(),
+                cantidadBloques(),
+                longitud(),
+                nuevoPadre);
+    }
+
 }
