@@ -141,4 +141,52 @@ public record FCB(int tipo, int propietario, int grupo, int permisos,
                 nuevoPadre);
     }
 
+    public FCB actualizarPermisos(int nuevosPermisos) {
+        if (nuevosPermisos < 0 || nuevosPermisos > 0777) {
+            throw new IllegalArgumentException("Permisos fuera de rango");
+        }
+        return new FCB(
+                tipo(),
+                propietario(),
+                grupo(),
+                nuevosPermisos,
+                primerBloque(),
+                cantidadBloques(),
+                longitud(),
+                padre());
+    }
+
+    public FCB actualizarPropietario(int nuevoPropietario) {
+        return new FCB(
+                tipo(),
+                nuevoPropietario,
+                grupo(),
+                permisos(),
+                primerBloque(),
+                cantidadBloques(),
+                longitud(),
+                padre());
+    }
+
+    public FCB actualizarGrupo(int nuevoGrupo) {
+        return new FCB(
+                tipo(),
+                propietario(),
+                nuevoGrupo,
+                permisos(),
+                primerBloque(),
+                cantidadBloques(),
+                longitud(),
+                padre());
+    }
+
+    public void guardar(discoVirtual disco, int id) throws IOException {
+        synchronized (disco) {
+            VolumeControlBlock volumen = disco.leerVCB();
+            long particion = disco.leerMBR().getParticion().getInicioBytes();
+            escribir(disco, volumen, particion, id);
+            disco.sincronizar();
+        }
+    }
+
 }

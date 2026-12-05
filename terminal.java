@@ -2,13 +2,24 @@ import Almacenamiento.*;
 import comandos.ContextoTerminal;
 import comandos.cat;
 import comandos.cd;
+import comandos.chgrp;
+import comandos.chmod;
+import comandos.chown;
 import comandos.format;
+import comandos.infoFS;
 import comandos.ls;
 import comandos.mkdir;
 import comandos.mv;
+import comandos.groupadd;
+import comandos.passwd;
 import comandos.pwd;
 import comandos.rm;
+import comandos.su;
 import comandos.touch;
+import comandos.useradd;
+import comandos.viewFCB;
+import comandos.whereis;
+import comandos.whoami;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -24,7 +35,8 @@ public class terminal {
                     disco,
                     Usuarios.ROOT,
                     Grupos.ROOT,
-                    FCB.HOME_ROOT);
+                    FCB.HOME_ROOT,
+                    entrada);
 
             ejecutarBucle(entrada, contexto);
         }
@@ -103,7 +115,8 @@ public class terminal {
             discoVirtual disco = contexto.getDisco();
             VolumeControlBlock vcb = disco.leerVCB();
             String ruta = Rutas.obtenerRuta(disco, contexto.getDirectorioActual());
-            System.out.print("root@" + vcb.getNombreFS() + ":" + ruta + "# ");
+            String usuario = Usuarios.nombre(disco, contexto.getUsuarioActual());
+            System.out.print(usuario + "@" + vcb.getNombreFS() + ":" + ruta + "# ");
 
             if (!entrada.hasNextLine()) {
                 return;
@@ -143,6 +156,28 @@ public class terminal {
                         new rm(contexto).ejecutar(argumentos);
                     case "mv" ->
                         new mv(contexto).ejecutar(argumentos);
+                    case "infofs" ->
+                        new infoFS(contexto).ejecutar(argumentos);
+                    case "viewfcb" ->
+                        new viewFCB(contexto).ejecutar(argumentos);
+                    case "whereis" ->
+                        new whereis(contexto).ejecutar(argumentos);
+                    case "chmod" ->
+                        new chmod(contexto).ejecutar(argumentos);
+                    case "chown" ->
+                        new chown(contexto).ejecutar(argumentos);
+                    case "chgrp" ->
+                        new chgrp(contexto).ejecutar(argumentos);
+                    case "useradd" ->
+                        new useradd(contexto).ejecutar(argumentos);
+                    case "groupadd" ->
+                        new groupadd(contexto).ejecutar(argumentos);
+                    case "passwd" ->
+                        new passwd(contexto).ejecutar(argumentos);
+                    case "su" ->
+                        new su(contexto).ejecutar(argumentos);
+                    case "whoami" ->
+                        new whoami(contexto).ejecutar(argumentos);
                     default ->
                         System.out.println(
                                 "Comando no implementado: " + comando);
@@ -168,6 +203,17 @@ public class terminal {
         System.out.println("  cat <archivo>");
         System.out.println("  rm [-R] <ruta> [ruta...]");
         System.out.println("  mv <origen> <destino>");
+        System.out.println("  infoFS");
+        System.out.println("  viewFCB <ruta>");
+        System.out.println("  whereis <nombre> [ruta]");
+        System.out.println("  chmod <permisos> <ruta>");
+        System.out.println("  chown [-R] <usuario> <ruta>");
+        System.out.println("  chgrp [-R] <grupo> <ruta>");
+        System.out.println("  useradd <usuario>");
+        System.out.println("  groupadd <grupo>");
+        System.out.println("  passwd <usuario>");
+        System.out.println("  su [usuario]");
+        System.out.println("  whoami");
         System.out.println("  clear");
         System.out.println("  help");
         System.out.println("  exit");
