@@ -36,11 +36,13 @@ public class viewVCB implements Comando {
         System.out.println("=== Volume Control Block ===");
         System.out.println("Nombre del FileSystem: " + vcb.getNombreFS());
         System.out.println("Tamaño de bloque: " + tamañoBloque + " bytes");
-        System.out.println("Estrategia de asignación: "
-                + (vcb.getEstrategiaAsignacion() == 1
-                        ? "secuencial"
-                        : "desconocida ("
-                                + vcb.getEstrategiaAsignacion() + ")"));
+        String estrategia = switch (vcb.getEstrategiaAsignacion()) {
+            case 1 -> "secuencial";
+            case 2 -> "enlazada";
+            case 3 -> "indexada";
+            default -> "desconocida (" + vcb.getEstrategiaAsignacion() + ")";
+        };
+        System.out.println("Estrategia de asignación: " + estrategia);
         System.out.println("Total de bloques: " + vcb.getTotalBloques());
         System.out.println("Bloques de metadatos: " + vcb.getInicioDatos());
         System.out.println("Bloques de datos: " + bloquesDatos);

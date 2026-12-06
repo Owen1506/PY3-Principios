@@ -40,6 +40,7 @@ public class infoFS implements Comando {
                 String nombreEstrategia = switch (volumen.getEstrategiaAsignacion()) {
                         case 1 -> "secuencial";
                         case 2 -> "enlazada";
+                        case 3 -> "indexada";
                         default -> "desconocida";
                 };
                 System.out.println("Estrategia de asignación: " + nombreEstrategia);

@@ -230,7 +230,7 @@ public class discoVirtual implements AutoCloseable {
             throw new IllegalArgumentException(
                     "Estrategia de asignacion invalida");
         }
-        if (estrategia != 1 && estrategia != 2) {
+        if (estrategia < 1 || estrategia > 3) {
 
             throw new IOException(
                     "La estrategia seleccionada "
@@ -671,6 +671,9 @@ public class discoVirtual implements AutoCloseable {
 
             case 2:
                 return new estrategiasAsignacion.enlazada();
+
+            case 3:
+                return new estrategiasAsignacion.indexada();
 
             default:
                 throw new IOException("Estrategia todavía no implementada");

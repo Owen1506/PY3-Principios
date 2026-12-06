@@ -109,6 +109,12 @@ public class enlazada implements EstrategiaAsignacion {
         return new ArrayList<>(visitados);
     }
 
+    /** Devuelve los bloques de datos en el orden de la cadena del archivo. */
+    public List<Long> bloquesArchivo(discoVirtual disco, long primero,
+            int cantidad) throws IOException {
+        return List.copyOf(cadena(disco, primero, cantidad, disco.leerBitMap()));
+    }
+
     // escribe en el disco
     @Override
     public void escribir(discoVirtual disco, long primero, int cantidad,

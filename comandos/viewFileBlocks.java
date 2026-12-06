@@ -4,6 +4,8 @@ import Almacenamiento.FCB;
 import Almacenamiento.Rutas;
 import Almacenamiento.VolumeControlBlock;
 import Almacenamiento.discoVirtual;
+import estrategiasAsignacion.enlazada;
+import estrategiasAsignacion.indexada;
 import java.io.IOException;
 
 /*
@@ -52,11 +54,27 @@ public class viewFileBlocks implements Comando {
             }
 
             int tamaño = vcb.getTamañoBloque();
-            for (int i = 0; i < fcb.cantidadBloques(); i++) {
-                long bloque = fcb.primerBloque() + i;
+            java.util.List<Long> bloques;
+            switch (vcb.getEstrategiaAsignacion()) {
+                case 1 -> {
+                    bloques = new java.util.ArrayList<>();
+                    for (int i = 0; i < fcb.cantidadBloques(); i++) {
+                        bloques.add(fcb.primerBloque() + i);
+                    }
+                }
+                case 2 -> bloques = new enlazada().bloquesArchivo(
+                        disco, fcb.primerBloque(), fcb.cantidadBloques());
+                case 3 -> bloques = new indexada().bloquesArchivo(
+                        disco, fcb.primerBloque(), fcb.cantidadBloques());
+                default -> throw new IOException("Estrategia de asignación desconocida");
+            }
+            for (int i = 0; i < bloques.size(); i++) {
+                long bloque = bloques.get(i);
                 byte[] datos = disco.leer(
                         disco.posicionBloque(bloque), tamaño);
-                System.out.println("--- Bloque " + bloque + " ---");
+                String etiqueta = vcb.getEstrategiaAsignacion() == 3 && i == 0
+                        ? " (índice)" : "";
+                System.out.println("--- Bloque " + bloque + etiqueta + " ---");
                 viewBlock.volcar(datos);
             }
         }
