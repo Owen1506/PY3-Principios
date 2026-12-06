@@ -75,6 +75,15 @@ public class enlazada implements EstrategiaAsignacion {
             return libres.get(0);
         }
     }
+     public List<Long> bloquesDe(discoVirtual disco, FCB fcb) throws IOException {
+        synchronized (disco) {
+            return cadena(
+                    disco,
+                    fcb.primerBloque(),
+                    fcb.cantidadBloques(),
+                    disco.leerBitMap());
+        }
+    }
 
     // valida que los encales sean validos
     private List<Long> cadena(discoVirtual disco, long primero,

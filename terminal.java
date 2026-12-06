@@ -47,6 +47,7 @@ public class terminal {
 
         try (discoVirtual disco = iniciarDisco(entrada, argumentos)) {
             Sesiones sesiones = new Sesiones(disco, entrada);
+            sesiones.ejecutar(new String[] { "nueva" });
             ejecutarBucle(entrada, sesiones);
         }
     }
@@ -118,13 +119,13 @@ public class terminal {
     }
 
     private static void ejecutarBucle(Scanner entrada, Sesiones sesiones)
-        throws IOException {
+            throws IOException {
 
         while (true) {
             ContextoTerminal contexto = sesiones.actual();
 
             if (contexto == null) {
-                System.out.print("Sin sesión [sesion nueva | sesion listar | sesion usar <id> | exit] > ");
+                System.out.print("Sin sesión [sesion nuevaexit] > ");
             } else {
                 discoVirtual disco = contexto.getDisco();
                 VolumeControlBlock vcb = disco.leerVCB();
@@ -157,7 +158,6 @@ public class terminal {
                 }
                 switch (comando) {
 
-
                     case "exit" -> {
                         return;
                     }
@@ -166,7 +166,7 @@ public class terminal {
                     case "format" ->
                         throw new IOException(
                                 "format se ejecuta al iniciar el programa, "
-                                + "opción 1 (Crear y formatear disco)");
+                                        + "opción 1 (Crear y formatear disco)");
                     case "help" ->
                         mostrarAyuda();
                     case "pwd" ->

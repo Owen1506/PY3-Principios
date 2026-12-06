@@ -15,71 +15,68 @@ import java.util.Locale;
  */
 public class viewVCB implements Comando {
 
-    private final ContextoTerminal contexto;
+        private final ContextoTerminal contexto;
 
-    public viewVCB(ContextoTerminal contexto) {
-        this.contexto = contexto;
-    }
-
-    @Override
-    public void ejecutar(String[] argumentos) throws IOException {
-        if (argumentos != null && argumentos.length != 0) {
-            throw new IOException("Uso: viewVCB");
+        public viewVCB(ContextoTerminal contexto) {
+                this.contexto = contexto;
         }
 
-        VolumeControlBlock vcb = contexto.getDisco().leerVCB();
-        long tamañoBloque = vcb.getTamañoBloque();
-        long bloquesDatos = vcb.getTotalBloques() - vcb.getInicioDatos();
-        long usadosDatos = bloquesDatos - vcb.getBloquesLibres();
-        long usadosTotales = vcb.getTotalBloques() - vcb.getBloquesLibres();
+        @Override
+        public void ejecutar(String[] argumentos) throws IOException {
+                if (argumentos != null && argumentos.length != 0) {
+                        throw new IOException("Uso: viewVCB");
+                }
 
-        System.out.println("=== Volume Control Block ===");
-        System.out.println("Nombre del FileSystem: " + vcb.getNombreFS());
-        System.out.println("Tamaño de bloque: " + tamañoBloque + " bytes");
-        System.out.println("Estrategia de asignación: "
-                + (vcb.getEstrategiaAsignacion() == 1
-                        ? "secuencial"
-                        : "desconocida ("
-                                + vcb.getEstrategiaAsignacion() + ")"));
-        System.out.println("Total de bloques: " + vcb.getTotalBloques());
-        System.out.println("Bloques de metadatos: " + vcb.getInicioDatos());
-        System.out.println("Bloques de datos: " + bloquesDatos);
-        System.out.println("Bloques libres: " + vcb.getBloquesLibres());
-        System.out.println("Bloques usados en datos: " + usadosDatos);
-        System.out.println("Bloques usados en total: " + usadosTotales);
+                VolumeControlBlock vcb = contexto.getDisco().leerVCB();
+                long tamañoBloque = vcb.getTamañoBloque();
+                long bloquesDatos = vcb.getTotalBloques() - vcb.getInicioDatos();
+                long usadosDatos = bloquesDatos - vcb.getBloquesLibres();
+                long usadosTotales = vcb.getTotalBloques() - vcb.getBloquesLibres();
 
-        System.out.println();
-        System.out.println("=== Distribución del volumen ===");
-        imprimirRegion("Bloque de arranque", 0, 1, tamañoBloque);
-        imprimirRegion("Reservado (VCB)", 1, 1, tamañoBloque);
-        imprimirRegion("Bitmap", vcb.getInicioBitmap(),
-                vcb.getCantidadBloquesBitmap(), tamañoBloque);
-        imprimirRegion("Tabla de FCB", vcb.getInicioFCB(),
-                vcb.getCantidadBloquesFCB(), tamañoBloque);
-        imprimirRegion("Datos", vcb.getInicioDatos(),
-                bloquesDatos, tamañoBloque);
+                System.out.println("=== Volume Control Block ===");
+                System.out.println("Nombre del FileSystem: " + vcb.getNombreFS());
+                System.out.println("Tamaño de bloque: " + tamañoBloque + " bytes");
+                System.out.println("Estrategia de asignación: "
+                                + vcb.getNombreEstrategiaAsignacion());
+                System.out.println("Total de bloques: " + vcb.getTotalBloques());
+                System.out.println("Bloques de metadatos: " + vcb.getInicioDatos());
+                System.out.println("Bloques de datos: " + bloquesDatos);
+                System.out.println("Bloques libres: " + vcb.getBloquesLibres());
+                System.out.println("Bloques usados en datos: " + usadosDatos);
+                System.out.println("Bloques usados en total: " + usadosTotales);
 
-        System.out.println();
-        System.out.println("Registros de FCB por bloque: "
-                + (tamañoBloque / FCB.TAM_REGISTRO));
-        System.out.println("Registros de FCB totales: "
-                + FCB.totalRegistros(vcb));
-    }
+                System.out.println();
+                System.out.println("=== Distribución del volumen ===");
+                imprimirRegion("Bloque de arranque", 0, 1, tamañoBloque);
+                imprimirRegion("Reservado (VCB)", 1, 1, tamañoBloque);
+                imprimirRegion("Bitmap", vcb.getInicioBitmap(),
+                                vcb.getCantidadBloquesBitmap(), tamañoBloque);
+                imprimirRegion("Tabla de FCB", vcb.getInicioFCB(),
+                                vcb.getCantidadBloquesFCB(), tamañoBloque);
+                imprimirRegion("Datos", vcb.getInicioDatos(),
+                                bloquesDatos, tamañoBloque);
 
-    private static void imprimirRegion(
-            String nombre,
-            long inicioBloque,
-            long cantidadBloques,
-            long tamañoBloque) {
+                System.out.println();
+                System.out.println("Registros de FCB por bloque: "
+                                + (tamañoBloque / FCB.TAM_REGISTRO));
+                System.out.println("Registros de FCB totales: "
+                                + FCB.totalRegistros(vcb));
+        }
 
-        long inicioByte = inicioBloque * tamañoBloque;
-        long finByte = (inicioBloque + cantidadBloques) * tamañoBloque - 1;
-        System.out.printf(Locale.ROOT,
-                "%-18s bloques %d..%d  bytes %d..%d%n",
-                nombre,
-                inicioBloque,
-                inicioBloque + cantidadBloques - 1,
-                inicioByte,
-                finByte);
-    }
+        private static void imprimirRegion(
+                        String nombre,
+                        long inicioBloque,
+                        long cantidadBloques,
+                        long tamañoBloque) {
+
+                long inicioByte = inicioBloque * tamañoBloque;
+                long finByte = (inicioBloque + cantidadBloques) * tamañoBloque - 1;
+                System.out.printf(Locale.ROOT,
+                                "%-18s bloques %d..%d  bytes %d..%d%n",
+                                nombre,
+                                inicioBloque,
+                                inicioBloque + cantidadBloques - 1,
+                                inicioByte,
+                                finByte);
+        }
 }

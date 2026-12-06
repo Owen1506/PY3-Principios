@@ -5,6 +5,9 @@ import Almacenamiento.Rutas;
 import Almacenamiento.VolumeControlBlock;
 import Almacenamiento.discoVirtual;
 import java.io.IOException;
+import java.util.List;
+import estrategiasAsignacion.enlazada;
+import java.util.ArrayList;
 
 /*
  * ¿Qué hace?
@@ -52,13 +55,26 @@ public class viewFileBlocks implements Comando {
             }
 
             int tamaño = vcb.getTamañoBloque();
-            for (int i = 0; i < fcb.cantidadBloques(); i++) {
-                long bloque = fcb.primerBloque() + i;
-                byte[] datos = disco.leer(
-                        disco.posicionBloque(bloque), tamaño);
+            List<Long> bloques;
+
+            switch (vcb.getEstrategiaAsignacion()) {
+                case 1 -> {
+                    bloques = new ArrayList<>();
+                    for (int i = 0; i < fcb.cantidadBloques(); i++) {
+                        bloques.add(fcb.primerBloque() + i);
+                    }
+                }
+                case 2 -> bloques = new enlazada().bloquesDe(disco, fcb);
+                default -> throw new IOException("Estrategia de asignación desconocida");
+            }
+
+            for (long bloque : bloques) {
+                byte[] datos = disco.leer(disco.posicionBloque(bloque), tamaño);
                 System.out.println("--- Bloque " + bloque + " ---");
                 viewBlock.volcar(datos);
             }
         }
     }
+
+   
 }

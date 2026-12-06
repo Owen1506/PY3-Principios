@@ -37,11 +37,8 @@ public class infoFS implements Comando {
                                 espacioLibre / mebibytes);
                 System.out.println("Tamaño de bloque: "
                                 + volumen.getTamañoBloque() + " bytes");
-                String nombreEstrategia = switch (volumen.getEstrategiaAsignacion()) {
-                        case 1 -> "secuencial";
-                        case 2 -> "enlazada";
-                        default -> "desconocida";
-                };
-                System.out.println("Estrategia de asignación: " + nombreEstrategia);
+                System.out.println("Estrategia de asignación: "
+                                + volumen.getNombreEstrategiaAsignacion());
+                
         }
 }

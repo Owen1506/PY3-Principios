@@ -61,6 +61,14 @@ public class VolumeControlBlock {
         return estrategiaAsignacion;
     }
 
+    public String getNombreEstrategiaAsignacion() {
+        return switch (getEstrategiaAsignacion()) {
+            case 1 -> "secuencial";
+            case 2 -> "enlazada";
+            default -> "desconocida (" + getEstrategiaAsignacion() + ")";
+        };
+    }
+
     public long getTotalBloques() {
         return totalBloques;
     }
@@ -88,9 +96,11 @@ public class VolumeControlBlock {
     public long getInicioDatos() {
         return inicioDatos;
     }
+
     public void setBloquesLibres(long bloquesLibres) {
         if (bloquesLibres < 0 || bloquesLibres > totalBloques) {
-            throw new IllegalArgumentException("El número de bloques libres no puede ser negativo ni mayor que el total de bloques");
+            throw new IllegalArgumentException(
+                    "El número de bloques libres no puede ser negativo ni mayor que el total de bloques");
         }
         this.bloquesLibres = bloquesLibres;
     }

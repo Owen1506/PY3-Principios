@@ -1,6 +1,5 @@
 package comandos;
 
-import Almacenamiento.Usuarios;
 import Almacenamiento.discoVirtual;
 import java.io.IOException;
 import java.util.LinkedHashMap;
@@ -27,7 +26,7 @@ public class Sesiones {
 
     public void ejecutar(String[] argumentos) throws IOException {
         if (argumentos == null || argumentos.length == 0) {
-            throw new IOException("Uso: sesion nueva [usuario] | listar | usar <id> | cerrar");
+            throw new IOException("Uso: sesion nueva [usuario|cerrar");
         }
 
         switch (argumentos[0]) {
@@ -49,21 +48,6 @@ public class Sesiones {
 
                 abrir(nombre);
             }
-
-            case "listar" -> {
-                if (argumentos.length != 1) {
-                    throw new IOException("Uso: sesion listar");
-                }
-                listar();
-            }
-
-            case "usar" -> {
-                if (argumentos.length != 2) {
-                    throw new IOException("Uso: sesion usar <id>");
-                }
-                retomar(argumentos[1]);
-            }
-
             case "cerrar" -> {
                 if (argumentos.length != 1) {
                     throw new IOException("Uso: sesion cerrar");
@@ -79,7 +63,7 @@ public class Sesiones {
             }
 
             default -> throw new IOException(
-                    "Uso: sesion nueva [usuario] | listar | usar <id> | cerrar");
+                    "Uso: sesion nueva [usuario | cerrar");
         }
     }
 
@@ -100,40 +84,4 @@ public class Sesiones {
         System.out.println("Sesión activa: " + id);
     }
 
-    private void retomar(String numero) throws IOException {
-        int id;
-        try {
-            id = Integer.parseInt(numero);
-        } catch (NumberFormatException error) {
-            throw new IOException("El número de sesión es inválido");
-        }
-
-        ContextoTerminal destino = abiertas.get(id);
-        if (destino == null) {
-            throw new IOException("La sesión indicada no existe");
-        }
-
-        String usuario = Usuarios.nombre(disco, destino.getUsuarioActual());
-        su.autenticar(destino, usuario);
-
-        // Conserva el usuario, grupo y directorio que tenía esta sesión.
-        idActivo = id;
-        System.out.println("Sesión activa: " + id);
-    }
-
-    private void listar() throws IOException {
-        if (abiertas.isEmpty()) {
-            System.out.println("Sin sesiones abiertas");
-            return;
-        }
-
-        for (Map.Entry<Integer, ContextoTerminal> entradaSesion : abiertas.entrySet()) {
-            int id = entradaSesion.getKey();
-            ContextoTerminal sesion = entradaSesion.getValue();
-            String usuario = Usuarios.nombre(disco, sesion.getUsuarioActual());
-            String estado = id == idActivo ? " (activa)" : "";
-
-            System.out.println(id + " - " + usuario + estado);
-        }
-    }
 }
