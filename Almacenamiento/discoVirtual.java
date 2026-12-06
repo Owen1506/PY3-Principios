@@ -19,8 +19,7 @@ public class discoVirtual implements AutoCloseable {
     private RandomAccessFile disco;
 
     // Tabla compartida por todas las terminales que usan este disco.
-    private final TablaArchivosAbiertos tablaArchivosAbiertos =
-            new TablaArchivosAbiertos();
+    private final TablaArchivosAbiertos tablaArchivosAbiertos = new TablaArchivosAbiertos();
 
     private static final int TAMAÑO_SECTOR = 512;
     private static final int INICIO_PARTICION_LBA = 8;
@@ -165,12 +164,23 @@ public class discoVirtual implements AutoCloseable {
         formatear(nombre, tamañoMB, tamañoBloque, estrategia, null, null);
     }
 
+    // secuencial por defecto
     public static void formatear(Path archivo, long tamañoMB, int tamañoBloque,
             char[] contraseña, boolean reemplazar) throws IOException {
+
+        formatear(archivo, tamañoMB, tamañoBloque, 1, contraseña, reemplazar);
+    }
+
+    // sobrecarga para indicar la enlazada
+    public static void formatear(Path archivo, long tamañoMB, int tamañoBloque,
+            int estrategia, char[] contraseña, boolean reemplazar) throws IOException {
+
         if (contraseña == null || contraseña.length == 0) {
             throw new IllegalArgumentException("La contraseña de root es obligatoria");
         }
-        prepararImagen(archivo, tamañoMB, tamañoBloque, 1, contraseña, reemplazar);
+
+        prepararImagen(archivo, tamañoMB, tamañoBloque,
+                estrategia, contraseña, reemplazar);
     }
 
     public static void reformatear(Path archivo, long tamañoMB,
@@ -220,7 +230,7 @@ public class discoVirtual implements AutoCloseable {
             throw new IllegalArgumentException(
                     "Estrategia de asignacion invalida");
         }
-        if (estrategia != 1) {
+        if (estrategia != 1 && estrategia != 2) {
 
             throw new IOException(
                     "La estrategia seleccionada "
@@ -425,7 +435,8 @@ public class discoVirtual implements AutoCloseable {
                 0,
                 0,
                 padre,
-                System.currentTimeMillis());
+                System.currentTimeMillis(),
+                1);
 
         nuevo.escribir(
                 this, vcb, particion, id);
@@ -653,17 +664,16 @@ public class discoVirtual implements AutoCloseable {
      * ¿Quién lo llama?
      * Contenido y FCB.
      */
-    public EstrategiaAsignacion obtenerEstrategia()
-            throws IOException {
-
+    public EstrategiaAsignacion obtenerEstrategia() throws IOException {
         switch (leerVCB().getEstrategiaAsignacion()) {
-
             case 1:
                 return new secuencial();
 
+            case 2:
+                return new estrategiasAsignacion.enlazada();
+
             default:
-                throw new IOException(
-                        "Estrategia todavía no implementada");
+                throw new IOException("Estrategia todavía no implementada");
         }
     }
 

@@ -35,7 +35,7 @@ public class viewFCB implements Comando {
         discoVirtual disco = contexto.getDisco();
         int id = Rutas.resolver(contexto, argumentos[0]);
         FCB fcb = FCB.leer(disco, id);
-        String ruta = obtenerRuta(disco, id, fcb);
+        String ruta = obtenerRuta(contexto, argumentos[0], id, fcb);
         String tipo = switch (fcb.tipo()) {
             case FCB.ARCHIVO -> "archivo";
             case FCB.DIRECTORIO -> "directorio";
@@ -54,7 +54,22 @@ public class viewFCB implements Comando {
         System.out.println("Bloques asignados: " + fcb.cantidadBloques());
         System.out.println("Primer bloque: " + fcb.primerBloque());
         System.out.println("FCB: " + id);
+        System.out.println("Enlaces: " + fcb.enlaces());
         System.out.println("Fecha de creación: " + formatearFecha(fcb.fechaCreacion()));
+
+        if (fcb.tipo() == FCB.DIRECTORIO) {
+            Map<String, Integer> entradas = Directorios.leer(disco, id);
+            System.out.println("Entradas de directorio:");
+            if (entradas.isEmpty()) {
+                System.out.println("  (vacío)");
+            } else {
+                for (Map.Entry<String, Integer> entrada
+                        : entradas.entrySet()) {
+                    System.out.println("  " + entrada.getKey()
+                            + " -> FCB " + entrada.getValue());
+                }
+            }
+        }
 
         List<TablaArchivosAbiertos.Entrada> abiertos =
                 disco.getTablaArchivosAbiertos().entradasDe(id);
@@ -73,11 +88,63 @@ public class viewFCB implements Comando {
         return FORMATO_FECHA.format(Instant.ofEpochMilli(fechaCreacion));
     }
 
-    private static String obtenerRuta(discoVirtual disco, int id, FCB fcb)
-            throws IOException {
+    /*
+     * ¿Qué hace?
+     * Construye la ruta mostrada a partir del nombre con el que se invocó el
+     * comando. Es importante para los enlaces duros: un mismo FCB puede tener
+     * varios nombres en directorios distintos y el campo "padre" del FCB no
+     * alcanza para representarlos a todos.
+     *
+     * ¿Quién lo llama?
+     * ejecutar().
+     */
+    private static String obtenerRuta(
+            ContextoTerminal contexto,
+            String argumento,
+            int id,
+            FCB fcb) throws IOException {
+
+        discoVirtual disco = contexto.getDisco();
+
         if (id == FCB.RAIZ) {
             return "/";
         }
+
+        // Obtener el directorio padre y el nombre usados en la invocación.
+        String limpia = argumento;
+        while (limpia.length() > 1 && limpia.endsWith("/")) {
+            limpia = limpia.substring(0, limpia.length() - 1);
+        }
+        int separador = limpia.lastIndexOf('/');
+        String nombre = separador < 0
+                ? limpia
+                : limpia.substring(separador + 1);
+
+        if (!nombre.isBlank() && !nombre.equals(".") && !nombre.equals("..")) {
+            String rutaPadre = separador < 0
+                    ? "."
+                    : separador == 0 ? "/" : limpia.substring(0, separador);
+            int idPadre = Rutas.resolver(contexto, rutaPadre);
+
+            // Buscar el nombre real (con mayúsculas normalizadas) que apunta
+            // a este FCB dentro del padre indicado. Se compara también el
+            // nombre para no confundir dos enlaces duros del mismo FCB.
+            Map<String, Integer> entradasPadre = Directorios.leer(disco, idPadre);
+            String clave = Directorios.normalizarNombre(nombre);
+            for (Map.Entry<String, Integer> entrada
+                    : entradasPadre.entrySet()) {
+                if (entrada.getValue().intValue() == id
+                        && Directorios.normalizarNombre(entrada.getKey())
+                                .equals(clave)) {
+                    String rutaPadreReal = Rutas.obtenerRuta(disco, idPadre);
+                    return rutaPadreReal.equals("/")
+                            ? "/" + entrada.getKey()
+                            : rutaPadreReal + "/" + entrada.getKey();
+                }
+            }
+        }
+
+        // Respaldo para rutas especiales y registros internos.
         if (fcb.padre() < 0) {
             return "/<registro-interno-" + id + ">";
         }

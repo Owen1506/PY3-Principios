@@ -46,11 +46,10 @@ public class ls implements Comando {
             return;
         }
 
-        String rutaReal = Rutas.obtenerRuta(contexto.getDisco(), id);
         listarDirectorio(
                 contexto.getDisco(),
                 id,
-                rutaReal,
+                0,
                 recursivo,
                 new HashSet<>());
     }
@@ -58,7 +57,7 @@ public class ls implements Comando {
     private void listarDirectorio(
             discoVirtual disco,
             int id,
-            String ruta,
+            int nivel,
             boolean recursivo,
             Set<Integer> visitados) throws IOException {
 
@@ -78,28 +77,28 @@ public class ls implements Comando {
             throw new IOException("Permiso denegado");
         }
 
-        if (recursivo) {
-            System.out.println(ruta + ":");
+        if (recursivo && nivel == 0) {
+            System.out.println(Rutas.obtenerRuta(disco, id));
         }
 
+        String sangria = recursivo ? "\t".repeat(nivel + 1) : "";
         Map<String, Integer> entradas = Directorios.leer(disco, id);
         for (Map.Entry<String, Integer> entrada : entradas.entrySet()) {
             FCB hijo = FCB.leer(disco, entrada.getValue());
             if (hijo.tipo() == FCB.DIRECTORIO) {
-                System.out.println("[D] " + entrada.getKey() + "/");
+                System.out.println(sangria + "[D] " + entrada.getKey() + "/");
                 if (recursivo) {
                     listarDirectorio(
                             disco,
                             entrada.getValue(),
-                            ruta.equals("/") ? "/" + entrada.getKey()
-                                    : ruta + "/" + entrada.getKey(),
+                            nivel + 1,
                             true,
                             visitados);
                 }
             } else if (hijo.tipo() == FCB.ARCHIVO) {
-                System.out.println("[F] " + entrada.getKey());
+                System.out.println(sangria + "[F] " + entrada.getKey());
             } else {
-                System.out.println("[?] " + entrada.getKey());
+                System.out.println(sangria + "[?] " + entrada.getKey());
             }
         }
     }

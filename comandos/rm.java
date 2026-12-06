@@ -51,7 +51,7 @@ public class rm implements ComandoConPermisos {
         discoVirtual disco = contexto.getDisco();
         synchronized (disco) {
             List<Objetivo> plan = new ArrayList<>();
-            Set<Integer> planificados = new HashSet<>();
+            Set<String> planificados = new HashSet<>();
             for (String ruta : rutas) {
                 recolectarRuta(ruta, recursivo, plan, planificados);
             }
@@ -67,7 +67,7 @@ public class rm implements ComandoConPermisos {
             String ruta,
             boolean recursivo,
             List<Objetivo> plan,
-            Set<Integer> planificados) throws IOException {
+            Set<String> planificados) throws IOException {
 
         if (ruta == null || ruta.isBlank()) {
             throw new IOException("Ruta inválida");
@@ -137,13 +137,19 @@ public class rm implements ComandoConPermisos {
             int id,
             boolean recursivo,
             List<Objetivo> plan,
-            Set<Integer> planificados) throws IOException {
+            Set<String> planificados) throws IOException {
 
         if (id < 4) {
             throw new IOException("No se puede eliminar una estructura protegida");
         }
-        if (!planificados.add(id)) {
-            throw new IOException("El mismo elemento aparece más de una vez");
+
+        /*
+         * La clave es el par (directorio, nombre), no el FCB: dos enlaces
+         * duros pueden compartir el mismo FCB y ambos deben poder borrarse.
+         */
+        String clave = idPadre + "\u0000" + nombre;
+        if (!planificados.add(clave)) {
+            return;
         }
 
         FCB elemento = FCB.leer(contexto.getDisco(), id);
