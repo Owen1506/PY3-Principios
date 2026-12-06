@@ -49,18 +49,25 @@ public class chgrp implements ComandoConPermisos {
         if (id < 4) {
             throw new IOException("No se puede cambiar una estructura protegida");
         }
-        if (!visitados.add(id)) {
-            throw new IOException("Ciclo detectado en la estructura de directorios");
-        }
 
         FCB fcb = FCB.leer(contexto.getDisco(), id);
         if (fcb.tipo() != FCB.ARCHIVO && fcb.tipo() != FCB.DIRECTORIO) {
             throw new IOException("Tipo de elemento no compatible");
         }
-        if (recursivo && fcb.tipo() == FCB.DIRECTORIO) {
-            for (Map.Entry<String, Integer> entrada
-                    : Directorios.leer(contexto.getDisco(), id).entrySet()) {
-                actualizar(entrada.getValue(), grupo, true, visitados);
+        /*
+         * Solo los directorios se marcan como visitados. Varios enlaces duros
+         * pueden compartir el mismo FCB y eso no es un ciclo; para un archivo
+         * basta con actualizar el FCB una vez por cada nombre.
+         */
+        if (fcb.tipo() == FCB.DIRECTORIO) {
+            if (!visitados.add(id)) {
+                throw new IOException("Ciclo detectado en la estructura de directorios");
+            }
+            if (recursivo) {
+                for (Map.Entry<String, Integer> entrada
+                        : Directorios.leer(contexto.getDisco(), id).entrySet()) {
+                    actualizar(entrada.getValue(), grupo, true, visitados);
+                }
             }
         }
         fcb.actualizarGrupo(grupo).guardar(contexto.getDisco(), id);

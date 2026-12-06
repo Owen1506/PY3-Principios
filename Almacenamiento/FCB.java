@@ -5,7 +5,7 @@ import java.nio.ByteBuffer;
 
 public record FCB(int tipo, int propietario, int grupo, int permisos,
         long primerBloque, int cantidadBloques, int longitud, int padre,
-        long fechaCreacion) {
+        long fechaCreacion, int enlaces) {
 
     public static final int RAIZ = 0;
     public static final int HOME_ROOT = 1;
@@ -15,24 +15,58 @@ public record FCB(int tipo, int propietario, int grupo, int permisos,
     public static final int DIRECTORIO = 1;
     public static final int REGISTRO_INTERNO = 2;
     private static final int FIRMA = 0x46434231;
-    private static final int TAM_REGISTRO = 64;
+    public static final int TAM_REGISTRO = 64;
 
     void escribir(discoVirtual disco, VolumeControlBlock volumen, long particion, int id)
             throws IOException {
         ByteBuffer datos = ByteBuffer.allocate(TAM_REGISTRO);
         datos.putInt(FIRMA).putInt(tipo).putInt(propietario).putInt(grupo)
                 .putInt(permisos).putLong(primerBloque).putInt(cantidadBloques)
-                .putInt(longitud).putInt(padre).putLong(fechaCreacion);
+                .putInt(longitud).putInt(padre).putLong(fechaCreacion)
+                .putInt(enlaces);
+        datos.put(("#" + id).getBytes(java.nio.charset.StandardCharsets.US_ASCII));
         disco.escribir(posicion(volumen, particion, id), datos.array());
     }
 
     public static FCB leer(discoVirtual disco, int id) throws IOException {
         VolumeControlBlock volumen = disco.leerVCB();
         long particion = disco.leerMBR().getParticion().getInicioBytes();
-        ByteBuffer datos = ByteBuffer.wrap(disco.leer(posicion(volumen, particion, id), TAM_REGISTRO));
+        ByteBuffer datos = ByteBuffer.wrap(
+                disco.leer(posicion(volumen, particion, id), TAM_REGISTRO));
         if (datos.getInt() != FIRMA) {
             throw new IOException("FCB inexistente o inválido: " + id);
         }
+        return deserializar(datos);
+    }
+
+    /*
+     * ¿Qué hace?
+     * Lee un FCB y devuelve null cuando el registro está libre (firma cero).
+     * Así la inspección puede recorrer toda la tabla distinguiendo huecos de
+     * registros corruptos.
+     *
+     * ¿Quién lo llama?
+     * viewFCBs.
+     */
+    public static FCB leerSiExiste(discoVirtual disco, int id)
+            throws IOException {
+
+        VolumeControlBlock volumen = disco.leerVCB();
+        long particion = disco.leerMBR().getParticion().getInicioBytes();
+        ByteBuffer datos = ByteBuffer.wrap(
+                disco.leer(posicion(volumen, particion, id), TAM_REGISTRO));
+
+        int firma = datos.getInt();
+        if (firma == 0) {
+            return null;
+        }
+        if (firma != FIRMA) {
+            throw new IOException("FCB inexistente o inválido: " + id);
+        }
+        return deserializar(datos);
+    }
+
+    private static FCB deserializar(ByteBuffer datos) {
         return new FCB(
                 datos.getInt(), // tipo
                 datos.getInt(), // propietario
@@ -42,8 +76,34 @@ public record FCB(int tipo, int propietario, int grupo, int permisos,
                 datos.getInt(), // cantidadBloques
                 datos.getInt(), // longitud
                 datos.getInt(), // padre
-                datos.getLong() // fechaCreacion
+                datos.getLong(), // fechaCreacion
+                normalizarEnlaces(datos.getInt()) // enlaces
         );
+    }
+
+    /*
+     * ¿Qué hace?
+     * Calcula cuántos FCB caben en la región reservada por el VCB.
+     *
+     * ¿Quién lo llama?
+     * viewFCBs.
+     */
+    public static int totalRegistros(VolumeControlBlock volumen) {
+        long total = (long) volumen.getCantidadBloquesFCB()
+                * volumen.getTamañoBloque() / TAM_REGISTRO;
+        if (total > Integer.MAX_VALUE) {
+            throw new IllegalArgumentException(
+                    "La tabla de FCB es demasiado grande");
+        }
+        return (int) total;
+    }
+
+    /*
+     * Los discos creados antes de incorporar los enlaces duros guardan cero
+     * en este campo; se interpretan como un único enlace.
+     */
+    private static int normalizarEnlaces(int enlaces) {
+        return enlaces <= 0 ? 1 : enlaces;
     }
 
     public byte[] leerContenido(discoVirtual disco)
@@ -130,7 +190,8 @@ public record FCB(int tipo, int propietario, int grupo, int permisos,
                 cantidad,
                 longitud,
                 padre(),
-                fechaCreacion());
+                fechaCreacion(),
+                enlaces());
     }
 
     public FCB actualizarPadre(int nuevoPadre) {
@@ -143,7 +204,8 @@ public record FCB(int tipo, int propietario, int grupo, int permisos,
                 cantidadBloques(),
                 longitud(),
                 nuevoPadre,
-                fechaCreacion());
+                fechaCreacion(),
+                enlaces());
     }
 
     public FCB actualizarPermisos(int nuevosPermisos) {
@@ -159,7 +221,8 @@ public record FCB(int tipo, int propietario, int grupo, int permisos,
                 cantidadBloques(),
                 longitud(),
                 padre(),
-                fechaCreacion());
+                fechaCreacion(),
+                enlaces());
     }
 
     public FCB actualizarPropietario(int nuevoPropietario) {
@@ -172,7 +235,8 @@ public record FCB(int tipo, int propietario, int grupo, int permisos,
                 cantidadBloques(),
                 longitud(),
                 padre(),
-                fechaCreacion());
+                fechaCreacion(),
+                enlaces());
     }
 
     public FCB actualizarGrupo(int nuevoGrupo) {
@@ -185,7 +249,25 @@ public record FCB(int tipo, int propietario, int grupo, int permisos,
                 cantidadBloques(),
                 longitud(),
                 padre(),
-                fechaCreacion());
+                fechaCreacion(),
+                enlaces());
+    }
+
+    public FCB actualizarEnlaces(int nuevosEnlaces) {
+        if (nuevosEnlaces < 1) {
+            throw new IllegalArgumentException("Cantidad de enlaces inválida");
+        }
+        return new FCB(
+                tipo(),
+                propietario(),
+                grupo(),
+                permisos(),
+                primerBloque(),
+                cantidadBloques(),
+                longitud(),
+                padre(),
+                fechaCreacion(),
+                nuevosEnlaces);
     }
 
     public void guardar(discoVirtual disco, int id) throws IOException {

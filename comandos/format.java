@@ -23,7 +23,7 @@ public class format {
 
         int bloque = solicitarBloque(entrada);
 
-        elegirEstrategia(entrada);
+        int estrategia = elegirEstrategia(entrada);
 
         char[] contraseña = solicitarContraseña(entrada);
 
@@ -33,6 +33,7 @@ public class format {
                     archivo,
                     tamaño,
                     bloque,
+                    estrategia,
                     contraseña,
                     reemplazar);
 
@@ -172,32 +173,23 @@ public class format {
         }
     }
 
-    private static void elegirEstrategia(
-            Scanner entrada) throws IOException {
-
+    private static int elegirEstrategia(Scanner entrada) throws IOException {
         while (true) {
-
             System.out.println("Estrategia de asignación:");
             System.out.println("1. Secuencial");
-            System.out.println("2. Enlazada (no disponible)");
+            System.out.println("2. Enlazada");
             System.out.println("3. Indexada (no disponible)");
 
             long opcion = leerEntero(entrada);
 
-            if (opcion == 1) {
-
-                return;
+            if (opcion == 1 || opcion == 2) {
+                return (int) opcion;
             }
 
-            if (opcion == 2 || opcion == 3) {
-
-                System.out.println(
-                        "Error: Estrategia todavía no implementada");
-
+            if (opcion == 3) {
+                System.out.println("Error: la estrategia indexada todavía no está implementada");
             } else {
-
-                System.out.println(
-                        "Error: Estrategia inválida");
+                System.out.println("Error: estrategia inválida");
             }
         }
     }

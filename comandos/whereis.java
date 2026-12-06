@@ -62,7 +62,9 @@ public class whereis implements Comando {
                 contexto.getUsuarioActual(),
                 contexto.getGrupoActual(),
                 permisos.LECTURA | permisos.EJECUCION)) {
-            throw new IOException("Permiso denegado en " + rutaDirectorio);
+            // whereis debe poder buscar archivos de otros usuarios: los
+            // directorios sin permisos se omiten en lugar de abortar.
+            return 0;
         }
 
         int encontrados = 0;

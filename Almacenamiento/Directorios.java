@@ -90,7 +90,8 @@ public class Directorios {
                     0,
                     0,
                     idPadre,
-                    System.currentTimeMillis());
+                    System.currentTimeMillis(),
+                    1);
 
             // Preparar las nuevas entradas.
             entradas.put(nombre, nuevoID);
@@ -171,7 +172,8 @@ public class Directorios {
                     0,
                     0,
                     idPadre,
-                    System.currentTimeMillis());
+                    System.currentTimeMillis(),
+                    1);
 
             entradas.put(nombre, nuevoID);
             byte[] datos = codificar(entradas);
@@ -280,6 +282,16 @@ public class Directorios {
 
             entradas.remove(normalizado);
             guardar(disco, idPadre, entradas);
+
+            // Si quedan otros enlaces duros, solo se elimina este nombre:
+            // el contenido y el FCB siguen siendo accesibles desde los demás.
+            if (elemento.tipo() == FCB.ARCHIVO && elemento.enlaces() > 1) {
+                elemento.actualizarEnlaces(elemento.enlaces() - 1)
+                        .guardar(disco, id);
+                disco.sincronizar();
+                return;
+            }
+
             Contenido.liberar(disco, id);
             FCB.limpiar(disco, id);
             disco.sincronizar();

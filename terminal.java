@@ -7,9 +7,12 @@ import comandos.cd;
 import comandos.chgrp;
 import comandos.chmod;
 import comandos.chown;
+import comandos.clear;
 import comandos.format;
 import comandos.groupadd;
 import comandos.infoFS;
+import comandos.less;
+import comandos.ln;
 import comandos.ls;
 import comandos.mkdir;
 import comandos.mv;
@@ -19,8 +22,16 @@ import comandos.rm;
 import comandos.su;
 import comandos.touch;
 import comandos.useradd;
+import comandos.viewBitmap;
+import comandos.viewBlock;
 import comandos.viewFCB;
+import comandos.viewFCBs;
+import comandos.viewFileBlocks;
 import comandos.viewFilesOpen;
+import comandos.viewGroups;
+import comandos.viewMBR;
+import comandos.viewUsers;
+import comandos.viewVCB;
 import comandos.whereis;
 import comandos.whoami;
 import java.io.IOException;
@@ -145,11 +156,17 @@ public class terminal {
                     throw new IOException("Primero abra o retome una sesión");
                 }
                 switch (comando) {
+
+
                     case "exit" -> {
                         return;
                     }
                     case "clear" ->
-                        limpiarPantalla();
+                        new clear(contexto).ejecutar(argumentos);
+                    case "format" ->
+                        throw new IOException(
+                                "format se ejecuta al iniciar el programa, "
+                                + "opción 1 (Crear y formatear disco)");
                     case "help" ->
                         mostrarAyuda();
                     case "pwd" ->
@@ -164,6 +181,10 @@ public class terminal {
                         new touch(contexto).ejecutar(argumentos);
                     case "cat" ->
                         new cat(contexto).ejecutar(argumentos);
+                    case "less" ->
+                        new less(contexto).ejecutar(argumentos);
+                    case "ln" ->
+                        new ln(contexto).ejecutar(argumentos);
                     case "rm" ->
                         new rm(contexto).ejecutar(argumentos);
                     case "mv" ->
@@ -172,8 +193,24 @@ public class terminal {
                         new infoFS(contexto).ejecutar(argumentos);
                     case "viewfcb" ->
                         new viewFCB(contexto).ejecutar(argumentos);
+                    case "viewfcbs" ->
+                        new viewFCBs(contexto).ejecutar(argumentos);
                     case "viewfilesopen" ->
                         new viewFilesOpen(contexto).ejecutar(argumentos);
+                    case "viewmbr" ->
+                        new viewMBR(contexto).ejecutar(argumentos);
+                    case "viewvcb" ->
+                        new viewVCB(contexto).ejecutar(argumentos);
+                    case "viewbitmap" ->
+                        new viewBitmap(contexto).ejecutar(argumentos);
+                    case "viewusers" ->
+                        new viewUsers(contexto).ejecutar(argumentos);
+                    case "viewgroups" ->
+                        new viewGroups(contexto).ejecutar(argumentos);
+                    case "viewblock" ->
+                        new viewBlock(contexto).ejecutar(argumentos);
+                    case "viewfileblocks" ->
+                        new viewFileBlocks(contexto).ejecutar(argumentos);
                     case "whereis" ->
                         new whereis(contexto).ejecutar(argumentos);
                     case "chmod" ->
@@ -212,11 +249,6 @@ public class terminal {
         }
     }
 
-    private static void limpiarPantalla() {
-        System.out.print("\033[H\033[2J");
-        System.out.flush();
-    }
-
     private static void mostrarAyuda() {
         System.out.println("Comandos disponibles:");
         System.out.println("  mkdir <nombre> [nombre...]");
@@ -225,11 +257,21 @@ public class terminal {
         System.out.println("  cd <directorio>");
         System.out.println("  touch <archivo> [archivo...]");
         System.out.println("  cat <archivo>");
+        System.out.println("  less <archivo>");
+        System.out.println("  ln <archivo> <nuevo_enlace>");
         System.out.println("  rm [-R] <ruta> [ruta...]");
         System.out.println("  mv <origen> <destino>");
         System.out.println("  infoFS");
         System.out.println("  viewFCB <ruta>");
+        System.out.println("  viewFCBs");
         System.out.println("  viewFilesOpen");
+        System.out.println("  viewMBR");
+        System.out.println("  viewVCB");
+        System.out.println("  viewBitmap [bloque_inicial] [cantidad]");
+        System.out.println("  viewUsers");
+        System.out.println("  viewGroups");
+        System.out.println("  viewBlock <bloque> [cantidad]");
+        System.out.println("  viewFileBlocks <archivo>");
         System.out.println("  whereis <nombre> [ruta]");
         System.out.println("  chmod <permisos> <ruta>");
         System.out.println("  chown [-R] <usuario> <ruta>");
@@ -240,6 +282,7 @@ public class terminal {
         System.out.println("  su [usuario]");
         System.out.println("  whoami");
         System.out.println("  clear");
+        System.out.println("  format (solo al iniciar: opción 1)");
         System.out.println("  help");
         System.out.println("  exit");
         System.out.println("  sesion nueva [usuario] | listar | usar <id> | cerrar");
