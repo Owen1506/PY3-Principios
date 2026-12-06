@@ -34,7 +34,8 @@ public class Usuarios {
     }
 
     public static List<Cuenta> listar(discoVirtual disco) throws IOException {
-        byte[] contenido = FCB.leer(disco, FCB.USUARIOS).leerContenido(disco);
+
+        byte[] contenido = Contenido.leer(disco, FCB.USUARIOS);
         if (contenido.length == 0) {
             throw new IOException("El registro de usuarios está vacío");
         }
