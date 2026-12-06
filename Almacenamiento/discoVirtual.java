@@ -18,6 +18,10 @@ public class discoVirtual implements AutoCloseable {
     private long Tamaño;
     private RandomAccessFile disco;
 
+    // Tabla compartida por todas las terminales que usan este disco.
+    private final TablaArchivosAbiertos tablaArchivosAbiertos =
+            new TablaArchivosAbiertos();
+
     private static final int TAMAÑO_SECTOR = 512;
     private static final int INICIO_PARTICION_LBA = 8;
     private static final int BLOQUES_FCB = 32;
@@ -420,7 +424,8 @@ public class discoVirtual implements AutoCloseable {
                 -1,
                 0,
                 0,
-                padre);
+                padre,
+                System.currentTimeMillis());
 
         nuevo.escribir(
                 this, vcb, particion, id);
@@ -510,6 +515,10 @@ public class discoVirtual implements AutoCloseable {
 
     public long getTamaño() {
         return Tamaño;
+    }
+
+    public TablaArchivosAbiertos getTablaArchivosAbiertos() {
+        return tablaArchivosAbiertos;
     }
 
     @Override

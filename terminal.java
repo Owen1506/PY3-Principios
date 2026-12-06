@@ -1,16 +1,18 @@
 import Almacenamiento.*;
 import comandos.ContextoTerminal;
+import comandos.EditorTexto;
+import comandos.Sesiones;
 import comandos.cat;
 import comandos.cd;
 import comandos.chgrp;
 import comandos.chmod;
 import comandos.chown;
 import comandos.format;
+import comandos.groupadd;
 import comandos.infoFS;
 import comandos.ls;
 import comandos.mkdir;
 import comandos.mv;
-import comandos.groupadd;
 import comandos.passwd;
 import comandos.pwd;
 import comandos.rm;
@@ -18,6 +20,7 @@ import comandos.su;
 import comandos.touch;
 import comandos.useradd;
 import comandos.viewFCB;
+import comandos.viewFilesOpen;
 import comandos.whereis;
 import comandos.whoami;
 import java.io.IOException;
@@ -30,15 +33,10 @@ public class terminal {
 
     public static void iniciar(String[] argumentos) throws IOException {
         Scanner entrada = new Scanner(System.in);
-        try (discoVirtual disco = iniciarDisco(entrada, argumentos)) {
-            ContextoTerminal contexto = new ContextoTerminal(
-                    disco,
-                    Usuarios.ROOT,
-                    Grupos.ROOT,
-                    FCB.HOME_ROOT,
-                    entrada);
 
-            ejecutarBucle(entrada, contexto);
+        try (discoVirtual disco = iniciarDisco(entrada, argumentos)) {
+            Sesiones sesiones = new Sesiones(disco, entrada);
+            ejecutarBucle(entrada, sesiones);
         }
     }
 
@@ -108,15 +106,22 @@ public class terminal {
         }
     }
 
-    private static void ejecutarBucle(Scanner entrada, ContextoTerminal contexto)
-            throws IOException {
+    private static void ejecutarBucle(Scanner entrada, Sesiones sesiones)
+        throws IOException {
 
         while (true) {
-            discoVirtual disco = contexto.getDisco();
-            VolumeControlBlock vcb = disco.leerVCB();
-            String ruta = Rutas.obtenerRuta(disco, contexto.getDirectorioActual());
-            String usuario = Usuarios.nombre(disco, contexto.getUsuarioActual());
-            System.out.print(usuario + "@" + vcb.getNombreFS() + ":" + ruta + "# ");
+            ContextoTerminal contexto = sesiones.actual();
+
+            if (contexto == null) {
+                System.out.print("Sin sesión [sesion nueva | sesion listar | sesion usar <id> | exit] > ");
+            } else {
+                discoVirtual disco = contexto.getDisco();
+                VolumeControlBlock vcb = disco.leerVCB();
+                String ruta = Rutas.obtenerRuta(disco, contexto.getDirectorioActual());
+                String usuario = Usuarios.nombre(disco, contexto.getUsuarioActual());
+
+                System.out.print(usuario + "@" + vcb.getNombreFS() + ":" + ruta + "# ");
+            }
 
             if (!entrada.hasNextLine()) {
                 return;
@@ -133,9 +138,16 @@ public class terminal {
             System.arraycopy(partes, 1, argumentos, 0, argumentos.length);
 
             try {
+                if (contexto == null
+                        && !comando.equals("sesion")
+                        && !comando.equals("help")
+                        && !comando.equals("exit")) {
+                    throw new IOException("Primero abra o retome una sesión");
+                }
                 switch (comando) {
-                    case "exit" ->
-                        { return; }
+                    case "exit" -> {
+                        return;
+                    }
                     case "clear" ->
                         limpiarPantalla();
                     case "help" ->
@@ -160,6 +172,8 @@ public class terminal {
                         new infoFS(contexto).ejecutar(argumentos);
                     case "viewfcb" ->
                         new viewFCB(contexto).ejecutar(argumentos);
+                    case "viewfilesopen" ->
+                        new viewFilesOpen(contexto).ejecutar(argumentos);
                     case "whereis" ->
                         new whereis(contexto).ejecutar(argumentos);
                     case "chmod" ->
@@ -178,6 +192,16 @@ public class terminal {
                         new su(contexto).ejecutar(argumentos);
                     case "whoami" ->
                         new whoami(contexto).ejecutar(argumentos);
+                    case "sesion" -> sesiones.ejecutar(argumentos);
+
+                    case "note" -> {
+                        String[] solicitudSesion = EditorTexto.editar(contexto, argumentos);
+
+                        if (solicitudSesion != null) {
+                            sesiones.ejecutar(solicitudSesion);
+                        }
+                    }
+
                     default ->
                         System.out.println(
                                 "Comando no implementado: " + comando);
@@ -205,6 +229,7 @@ public class terminal {
         System.out.println("  mv <origen> <destino>");
         System.out.println("  infoFS");
         System.out.println("  viewFCB <ruta>");
+        System.out.println("  viewFilesOpen");
         System.out.println("  whereis <nombre> [ruta]");
         System.out.println("  chmod <permisos> <ruta>");
         System.out.println("  chown [-R] <usuario> <ruta>");
@@ -217,5 +242,7 @@ public class terminal {
         System.out.println("  clear");
         System.out.println("  help");
         System.out.println("  exit");
+        System.out.println("  sesion nueva [usuario] | listar | usar <id> | cerrar");
+        System.out.println("  note <archivo>");
     }
 }

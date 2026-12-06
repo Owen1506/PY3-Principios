@@ -11,6 +11,7 @@ import java.util.List;
 public class Grupos {
 
     public static final int ROOT = 0;
+
     public record Grupo(int id, String nombre) {
     }
 
@@ -45,7 +46,8 @@ public class Grupos {
     }
 
     public static List<Grupo> listar(discoVirtual disco) throws IOException {
-        byte[] contenido = FCB.leer(disco, FCB.GRUPOS).leerContenido(disco);
+
+        byte[] contenido = Contenido.leer(disco, FCB.GRUPOS);
         List<Grupo> grupos = new ArrayList<>();
         try (DataInputStream datos = new DataInputStream(new ByteArrayInputStream(contenido))) {
             while (datos.available() > 0) {

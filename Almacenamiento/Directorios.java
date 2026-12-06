@@ -89,7 +89,8 @@ public class Directorios {
                     -1,
                     0,
                     0,
-                    idPadre);
+                    idPadre,
+                    System.currentTimeMillis());
 
             // Preparar las nuevas entradas.
             entradas.put(nombre, nuevoID);
@@ -169,7 +170,8 @@ public class Directorios {
                     -1,
                     0,
                     0,
-                    idPadre);
+                    idPadre,
+                    System.currentTimeMillis());
 
             entradas.put(nombre, nuevoID);
             byte[] datos = codificar(entradas);

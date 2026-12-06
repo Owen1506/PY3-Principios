@@ -4,7 +4,8 @@ import java.io.IOException;
 import java.nio.ByteBuffer;
 
 public record FCB(int tipo, int propietario, int grupo, int permisos,
-        long primerBloque, int cantidadBloques, int longitud, int padre) {
+        long primerBloque, int cantidadBloques, int longitud, int padre,
+        long fechaCreacion) {
 
     public static final int RAIZ = 0;
     public static final int HOME_ROOT = 1;
@@ -20,7 +21,8 @@ public record FCB(int tipo, int propietario, int grupo, int permisos,
             throws IOException {
         ByteBuffer datos = ByteBuffer.allocate(TAM_REGISTRO);
         datos.putInt(FIRMA).putInt(tipo).putInt(propietario).putInt(grupo)
-                .putInt(permisos).putLong(primerBloque).putInt(cantidadBloques).putInt(longitud).putInt(padre);
+                .putInt(permisos).putLong(primerBloque).putInt(cantidadBloques)
+                .putInt(longitud).putInt(padre).putLong(fechaCreacion);
         disco.escribir(posicion(volumen, particion, id), datos.array());
     }
 
@@ -39,7 +41,8 @@ public record FCB(int tipo, int propietario, int grupo, int permisos,
                 datos.getLong(), // primerBloque
                 datos.getInt(), // cantidadBloques
                 datos.getInt(), // longitud
-                datos.getInt() // padre
+                datos.getInt(), // padre
+                datos.getLong() // fechaCreacion
         );
     }
 
@@ -126,7 +129,8 @@ public record FCB(int tipo, int propietario, int grupo, int permisos,
                 bloque,
                 cantidad,
                 longitud,
-                padre());
+                padre(),
+                fechaCreacion());
     }
 
     public FCB actualizarPadre(int nuevoPadre) {
@@ -138,7 +142,8 @@ public record FCB(int tipo, int propietario, int grupo, int permisos,
                 primerBloque(),
                 cantidadBloques(),
                 longitud(),
-                nuevoPadre);
+                nuevoPadre,
+                fechaCreacion());
     }
 
     public FCB actualizarPermisos(int nuevosPermisos) {
@@ -153,7 +158,8 @@ public record FCB(int tipo, int propietario, int grupo, int permisos,
                 primerBloque(),
                 cantidadBloques(),
                 longitud(),
-                padre());
+                padre(),
+                fechaCreacion());
     }
 
     public FCB actualizarPropietario(int nuevoPropietario) {
@@ -165,7 +171,8 @@ public record FCB(int tipo, int propietario, int grupo, int permisos,
                 primerBloque(),
                 cantidadBloques(),
                 longitud(),
-                padre());
+                padre(),
+                fechaCreacion());
     }
 
     public FCB actualizarGrupo(int nuevoGrupo) {
@@ -177,7 +184,8 @@ public record FCB(int tipo, int propietario, int grupo, int permisos,
                 primerBloque(),
                 cantidadBloques(),
                 longitud(),
-                padre());
+                padre(),
+                fechaCreacion());
     }
 
     public void guardar(discoVirtual disco, int id) throws IOException {

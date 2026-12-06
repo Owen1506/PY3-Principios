@@ -24,17 +24,28 @@ public class chmod implements ComandoConPermisos {
             throw new IOException("Uso: chmod <permisos> <ruta>");
         }
         int modo = parsearModo(argumentos[0]);
-        int id = Rutas.resolver(contexto, argumentos[1]);
-        if (id < 4) {
-            throw new IOException("No se pueden cambiar permisos de estructuras protegidas");
+        var disco = contexto.getDisco();
+
+        synchronized (disco) {
+            int id = Rutas.resolver(contexto, argumentos[1]);
+
+            if (id < 4) {
+                throw new IOException(
+                        "No se pueden cambiar permisos de estructuras protegidas");
+            }
+
+            FCB fcb = FCB.leer(disco, id);
+            int usuario = contexto.getUsuarioActual();
+
+            if (!permisos.esRoot(usuario)
+                    && !permisos.esPropietario(fcb, usuario)) {
+                throw new IOException(
+                        "Solo root o el propietario pueden cambiar permisos");
+            }
+
+            fcb.actualizarPermisos(modo).guardar(disco, id);
         }
 
-        FCB fcb = FCB.leer(contexto.getDisco(), id);
-        int usuario = contexto.getUsuarioActual();
-        if (!permisos.esRoot(usuario) && !permisos.esPropietario(fcb, usuario)) {
-            throw new IOException("Solo root o el propietario pueden cambiar permisos");
-        }
-        fcb.actualizarPermisos(modo).guardar(contexto.getDisco(), id);
         System.out.printf("Permisos actualizados: %03o%n", modo);
     }
 

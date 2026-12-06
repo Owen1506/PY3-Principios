@@ -13,6 +13,7 @@ public class ContextoTerminal {
     private int usuarioActual;
     private int grupoActual;
     private int directorioActual;
+    private int idSesion;
     private final Scanner entrada;
 
     public ContextoTerminal(discoVirtual disco,
@@ -48,6 +49,14 @@ public class ContextoTerminal {
 
     public Scanner getEntrada() {
         return entrada;
+    }
+
+    public int getIdSesion() {
+        return idSesion;
+    }
+
+    public void setIdSesion(int idSesion) {
+        this.idSesion = idSesion;
     }
 
     public void setDirectorioActual(int directorio) {

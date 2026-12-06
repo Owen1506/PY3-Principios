@@ -6,10 +6,15 @@ import Almacenamiento.Rutas;
 import Almacenamiento.discoVirtual;
 import Almacenamiento.permisos;
 import java.io.IOException;
+import java.util.ArrayList;
+import java.util.List;
 
 public class touch implements Comando {
 
     private final ContextoTerminal contexto;
+
+    private record Destino(int idPadre, String nombre, String ruta) {
+    }
 
     public touch(ContextoTerminal contexto) {
         this.contexto = contexto;
@@ -23,14 +28,27 @@ public class touch implements Comando {
 
         discoVirtual disco = contexto.getDisco();
         synchronized (disco) {
+            List<Destino> destinos = new ArrayList<>();
+
             for (String ruta : argumentos) {
-                crearArchivo(ruta);
-                System.out.println("Archivo creado: " + ruta);
+                destinos.add(validarDestino(ruta));
+            }
+
+            for (Destino destino : destinos) {
+                Directorios.crearArchivo(
+                        disco,
+                        destino.idPadre(),
+                        destino.nombre(),
+                        contexto.getUsuarioActual(),
+                        contexto.getGrupoActual());
+
+                System.out.println("Archivo creado: " + destino.ruta());
+
             }
         }
     }
 
-    private void crearArchivo(String ruta) throws IOException {
+    private Destino validarDestino(String ruta) throws IOException {
         if (ruta == null || ruta.isBlank() || ruta.endsWith("/")) {
             throw new IOException("Ruta de archivo inválida");
         }
@@ -62,11 +80,7 @@ public class touch implements Comando {
             throw new IOException("Permiso denegado");
         }
 
-        Directorios.crearArchivo(
-                contexto.getDisco(),
-                idPadre,
-                nombre,
-                contexto.getUsuarioActual(),
-                contexto.getGrupoActual());
+        
+        return new Destino(idPadre, nombre, ruta);
     }
 }
