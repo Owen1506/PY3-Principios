@@ -12,6 +12,10 @@ import java.util.Scanner;
 
 public class format {
 
+    /*
+     * funcion: solicita los datos del disco y ejecuta el formateo del archivo .fs.
+     * Salida: sin salida.
+     */
     public static void ejecutar(
             Scanner entrada,
             Path archivo,
@@ -49,6 +53,10 @@ public class format {
         }
     }
 
+    /*
+     * funcion: valida el nombre, la extensión y la existencia del archivo del disco.
+     * Salida: sin salida.
+     */
     private static void validarArchivo(
             Path archivo,
             boolean reemplazar) throws IOException {
@@ -91,6 +99,10 @@ public class format {
         }
     }
 
+    /*
+     * funcion: lee un número entero desde la entrada, repitiendo hasta que sea válido.
+     * Salida: el número entero leído.
+     */
     private static long leerEntero(
             Scanner entrada) throws IOException {
 
@@ -117,6 +129,10 @@ public class format {
         }
     }
 
+    /*
+     * funcion: solicita y valida el tamaño del disco en MiB.
+     * Salida: el tamaño del disco en MiB.
+     */
     private static long solicitarTamaño(
             Scanner entrada) throws IOException {
 
@@ -150,6 +166,10 @@ public class format {
         }
     }
 
+    /*
+     * funcion: solicita y valida el tamaño de bloque permitido.
+     * Salida: el tamaño de bloque elegido.
+     */
     private static int solicitarBloque(
             Scanner entrada) throws IOException {
 
@@ -173,6 +193,10 @@ public class format {
         }
     }
 
+    /*
+     * funcion: solicita y valida la estrategia de asignación.
+     * Salida: el código de la estrategia elegida.
+     */
     private static int elegirEstrategia(Scanner entrada) throws IOException {
         while (true) {
             System.out.println("Estrategia de asignación:");
@@ -189,6 +213,10 @@ public class format {
         }
     }
 
+    /*
+     * funcion: solicita la contraseña de root y su confirmación.
+     * Salida: la contraseña de root confirmada.
+     */
     private static char[] solicitarContraseña(
             Scanner entrada) throws IOException {
 
@@ -252,6 +280,10 @@ public class format {
         }
     }
 
+    /*
+     * funcion: lee una contraseña desde la consola sin mostrarla en pantalla.
+     * Salida: los caracteres de la contraseña leída.
+     */
     private static char[] leerContraseña(
             Scanner entrada,
             String mensaje) {

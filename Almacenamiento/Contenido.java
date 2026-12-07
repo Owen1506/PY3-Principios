@@ -5,6 +5,10 @@ import java.io.IOException;
 
 public class Contenido {
 
+    /*
+     * funcion: lee el contenido asociado a un FCB usando la estrategia de asignación del disco.
+     * Salida: los bytes almacenados en el archivo o directorio.
+     */
     public static byte[] leer(
             discoVirtual disco,
             int id) throws IOException {
@@ -19,6 +23,10 @@ public class Contenido {
         }
     }
 
+    /*
+     * funcion: guarda el contenido de un archivo o directorio, reservando bloques y actualizando su FCB.
+     * Salida: sin salida.
+     */
     public static void guardar(
             discoVirtual disco,
             int id,
@@ -101,6 +109,10 @@ public class Contenido {
         }
     }
 
+    /*
+     * funcion: libera todo el contenido asociado a un FCB.
+     * Salida: sin salida.
+     */
     public static void liberar(
             discoVirtual disco,
             int id) throws IOException {

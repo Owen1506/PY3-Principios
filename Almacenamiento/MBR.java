@@ -5,32 +5,45 @@ import java.io.RandomAccessFile;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 
+// Representa el sector o indice 0 del disco, en esta clase guardamos la
+// particion
 public class MBR {
 
     public static final int TAMAÑO = 512;
 
     private Particion particion;
 
+    /*
+     * funcion: crea un MBR con la partición indicada.
+     * Salida: sin salida.
+     */
     public MBR(Particion particion) {
         this.particion = particion;
     }
 
+    /*
+     * funcion: devuelve la partición registrada en el MBR.
+     * Salida: la partición del MBR.
+     */
     public Particion getParticion() {
         return particion;
     }
-
+    /*
+     * funcion: convierte los datos de la partición en bytes y los escribe al inicio del archivo .fs.
+     * Salida: sin salida.
+     */
     public void escribir(RandomAccessFile disco)
             throws IOException {
 
         byte[] datos = new byte[TAMAÑO];
 
-        // Primera entrada de la tabla de particiones.
+
         int posicion = 446;
 
         datos[posicion] = (byte)
                 (particion.isActiva() ? 0x80 : 0x00);
 
-        // Los campos CHS quedan sin utilizar.
+
         datos[posicion + 4] =
                 (byte) particion.getTipo();
 
@@ -43,7 +56,7 @@ public class MBR {
         buffer.putInt(posicion + 12,
                 (int) particion.getCantidadSectores());
 
-        // Firma del MBR.
+
         datos[510] = 0x55;
         datos[511] = (byte) 0xAA;
 
@@ -51,6 +64,10 @@ public class MBR {
         disco.write(datos);
     }
 
+    /*
+     * funcion: lee el sector de arranque y lo convierte en una partición.
+     * Salida: el MBR leído.
+     */
     public static MBR leer(RandomAccessFile disco)
             throws IOException {
 

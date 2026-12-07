@@ -8,6 +8,10 @@ import java.util.Set;
 
 public class Rutas {
 
+    /*
+     * funcion: busca una entrada por nombre dentro de un directorio.
+     * Salida: el ID del elemento encontrado.
+     */
     // se encarga de buscar la entrada en un directorio unicamente busca dentro de
     // una carpeta .
 
@@ -36,6 +40,10 @@ public class Rutas {
         }
     }
 
+    /*
+     * funcion: resuelve una ruta y devuelve el ID del elemento final.
+     * Salida: el ID del archivo o directorio resuelto.
+     */
     // Implmenta buscar entrada n veces para hallar la ruta
     public static int resolver(
             ContextoTerminal contexto,
@@ -105,11 +113,8 @@ public class Rutas {
     }
 
     /*
-     * ¿Qué hace?
-     * Recupera directamente el padre de un directorio.
-     *
-     * ¿Quién lo llama?
-     * resolver() y obtenerRuta().
+     * funcion: recupera directamente el padre de un directorio.
+     * Salida: el ID del directorio padre.
      */
     public static int buscarPadre(
             discoVirtual disco,
@@ -139,6 +144,10 @@ public class Rutas {
         }
     }
 
+    /*
+     * funcion: construye la ruta absoluta de un directorio subiendo por sus padres.
+     * Salida: la ruta absoluta del directorio.
+     */
     public static String obtenerRuta(
             discoVirtual disco,
             int directorio) throws IOException {

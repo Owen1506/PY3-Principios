@@ -15,6 +15,10 @@ public class Grupos {
     public record Grupo(int id, String nombre) {
     }
 
+    /*
+     * funcion: crea el contenido inicial del registro de grupos con el grupo root.
+     * Salida: los bytes serializados del registro de grupos.
+     */
     static byte[] crearRoot() throws IOException {
         ByteArrayOutputStream bytes = new ByteArrayOutputStream();
         try (DataOutputStream datos = new DataOutputStream(bytes)) {
@@ -24,6 +28,10 @@ public class Grupos {
         return bytes.toByteArray();
     }
 
+    /*
+     * funcion: obtiene el nombre de un grupo por su id.
+     * Salida: el nombre del grupo.
+     */
     public static String nombre(discoVirtual disco, int id) throws IOException {
         for (Grupo grupo : listar(disco)) {
             if (grupo.id() == id) {
@@ -33,6 +41,10 @@ public class Grupos {
         throw new IOException("Grupo inexistente: " + id);
     }
 
+    /*
+     * funcion: busca el id de un grupo por su nombre.
+     * Salida: el id del grupo encontrado.
+     */
     public static int buscarId(discoVirtual disco, String nombre) throws IOException {
         if (nombre == null || nombre.isBlank()) {
             throw new IOException("Nombre de grupo inválido");
@@ -45,6 +57,10 @@ public class Grupos {
         throw new IOException("Grupo inexistente: " + nombre);
     }
 
+    /*
+     * funcion: lista los grupos registrados en el disco virtual.
+     * Salida: la lista de grupos.
+     */
     public static List<Grupo> listar(discoVirtual disco) throws IOException {
 
         byte[] contenido = Contenido.leer(disco, FCB.GRUPOS);
@@ -58,6 +74,10 @@ public class Grupos {
         return grupos;
     }
 
+    /*
+     * funcion: agrega un nuevo grupo al registro de grupos.
+     * Salida: el id del grupo creado.
+     */
     public static int agregar(discoVirtual disco, String nombre) throws IOException {
         validarNombre(nombre);
         synchronized (disco) {
@@ -80,6 +100,10 @@ public class Grupos {
         }
     }
 
+    /*
+     * funcion: elimina un grupo del registro si no tiene usuarios asociados.
+     * Salida: sin salida.
+     */
     public static void eliminar(discoVirtual disco, int id) throws IOException {
         if (id == ROOT) {
             throw new IOException("No se puede eliminar el grupo root");
@@ -97,6 +121,10 @@ public class Grupos {
         }
     }
 
+    /*
+     * funcion: valida que el nombre de un grupo sea correcto.
+     * Salida: sin salida.
+     */
     public static void validarNombre(String nombre) throws IOException {
         if (nombre == null
                 || !nombre.matches("[A-Za-z_][A-Za-z0-9._-]{0,31}")) {
@@ -105,6 +133,10 @@ public class Grupos {
         }
     }
 
+    /*
+     * funcion: serializa una lista de grupos en bytes.
+     * Salida: los bytes que representan los grupos.
+     */
     private static byte[] serializar(List<Grupo> grupos) throws IOException {
         ByteArrayOutputStream bytes = new ByteArrayOutputStream();
         try (DataOutputStream datos = new DataOutputStream(bytes)) {

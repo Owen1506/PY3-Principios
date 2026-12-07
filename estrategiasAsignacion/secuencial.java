@@ -6,8 +6,16 @@ import Almacenamiento.VolumeControlBlock;
 import Almacenamiento.discoVirtual;
 import java.io.IOException;
 
+/*
+ * Estrategia de asignación secuencial o contigua: cada archivo ocupa un conjunto
+ * de bloques consecutivos dentro del disco virtual.
+ */
 public class secuencial implements EstrategiaAsignacion {
 
+    /*
+     * funcion: calcula cuántos bloques se necesitan para almacenar una longitud dada.
+     * Salida: la cantidad de bloques necesarios.
+     */
     @Override
     public int calcularBloques(
             int longitud,
@@ -22,6 +30,10 @@ public class secuencial implements EstrategiaAsignacion {
                 / tamañoBloque);
     }
 
+    /*
+     * funcion: busca un rango de bloques contiguos libres y lo marca como ocupado.
+     * Salida: el bloque inicial del rango reservado, o -1 si la cantidad es cero.
+     */
     @Override
     public long reservar(
             discoVirtual disco,
@@ -71,6 +83,10 @@ public class secuencial implements EstrategiaAsignacion {
         }
     }
 
+    /*
+     * funcion: escribe los datos de forma contigua a partir del primer bloque.
+     * Salida: sin salida.
+     */
     @Override
     public void escribir(
             discoVirtual disco,
@@ -112,6 +128,10 @@ public class secuencial implements EstrategiaAsignacion {
         }
     }
 
+    /*
+     * funcion: lee el contenido de los bloques contiguos indicados por el FCB.
+     * Salida: los bytes almacenados en el archivo o directorio.
+     */
     @Override
     public byte[] leer(
             discoVirtual disco,
@@ -150,6 +170,10 @@ public class secuencial implements EstrategiaAsignacion {
         }
     }
 
+    /*
+     * funcion: marca como libres los bloques contiguos indicados.
+     * Salida: sin salida.
+     */
     @Override
     public void liberar(
             discoVirtual disco,

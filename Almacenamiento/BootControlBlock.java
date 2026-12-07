@@ -3,19 +3,31 @@ package Almacenamiento;
 import java.io.IOException;
 import java.io.RandomAccessFile;
 
-/* Boot Control Block */
+/* Boot Control Block : se encarga de gestionar el bloque de control de arranque para las particiones que son arrancables */
 public class BootControlBlock {
 
-    private boolean arrancable;
+    private final  boolean arrancable;
 
+    /*
+     * funcion: crea el bloque de control de arranque indicando si la partición es arrancable.
+     * Salida: sin salida.
+     */
     public BootControlBlock(boolean arrancable) {
         this.arrancable = arrancable;
     }
 
+    /*
+     * funcion: indica si la partición es arrancable.
+     * Salida: true si es arrancable, false en caso contrario.
+     */
     public boolean isArrancable() {
         return arrancable;
     }
 
+    /*
+     * funcion: escribe el Boot Control Block al inicio de la partición.
+     * Salida: sin salida.
+     */
     public void escribir(RandomAccessFile disco,
             Particion particion)
             throws IOException {
@@ -38,6 +50,10 @@ public class BootControlBlock {
         disco.write(datos);
     }
 
+    /*
+     * funcion: lee y valida el Boot Control Block de una partición.
+     * Salida: el Boot Control Block leído.
+     */
     public static BootControlBlock leer(
             RandomAccessFile disco,
             Particion particion) throws IOException {

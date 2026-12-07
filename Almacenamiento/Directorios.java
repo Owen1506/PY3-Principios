@@ -10,20 +10,26 @@ import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
-
+// aca se guarda la informacion de los directorios y archivos, se encarga de crear, eliminar y mover entradas de directorio
 public class Directorios {
-    // Codifica un mapa de entradas de directorio en un arreglo de bytes.
+    /*
+     * funcion: codifica un mapa de entradas de directorio en un arreglo de bytes.
+     * Salida: los bytes que representan las entradas del directorio.
+     */
     public static byte[] codificar(Map<String, Integer> entradas) throws IOException {
-        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();// Se utiliza un ByteArrayOutputStream para almacenar los datos codificados en memoria.
         try (DataOutputStream datos = new DataOutputStream(bytes)) {
-            for (var entrada : entradas.entrySet()) {
+            for (var entrada : entradas.entrySet()) {// Se itera sobre cada entrada del mapa de entradas de directorio y se escribe el nombre y el ID en el DataOutputStream.
                 datos.writeUTF(entrada.getKey());
                 datos.writeInt(entrada.getValue());
             }
         }
         return bytes.toByteArray();
     }
-
+    /*
+     * funcion: normaliza el nombre de un archivo o directorio eliminando espacios y pasándolo a mayúsculas.
+     * Salida: el nombre normalizado.
+     */
     public static String normalizarNombre(String nombre)
             throws IOException {
 
@@ -35,11 +41,8 @@ public class Directorios {
     }
 
     /*
-     * ¿Qué hace?
-     * Crea un directorio dentro de otro directorio.
-     *
-     * ¿Quién lo llama?
-     * El comando mkdir.
+     * funcion: crea un nuevo directorio en el disco virtual y lo registra en el directorio padre.
+     * Salida: el ID del nuevo directorio creado.
      */
     public static int crearDirectorio(
             discoVirtual disco,
@@ -63,16 +66,16 @@ public class Directorios {
             }
 
             // Leer el directorio padre.
-            Map<String, Integer> entradas = leer(disco, idPadre);
+            Map<String, Integer> entradas = leer(disco, idPadre); // para saber quien es el padre del directorio que se va a crear, se lee el directorio padre y se obtiene su ID.
 
             // Comprobar que no exista.
             if (entradas.containsKey(nombre)) {
 
                 throw new IOException(
-                        "El directorio ya existe");
+                        "El directorio ya existe en el directorio padre: " + nombre);
             }
 
-            // Buscar un FCB disponible.
+           //valida que haya espacio libre en el disco virtual para crear un nuevo directorio, si no hay espacio lanza una excepcion
             int nuevoID = FCB.buscarLibre(disco);
 
             VolumeControlBlock vcb = disco.leerVCB();
@@ -85,11 +88,11 @@ public class Directorios {
                     FCB.DIRECTORIO,
                     propietario,
                     grupo,
-                    0755,
-                    -1,
-                    0,
-                    0,
-                    idPadre,
+                    0755,// permisos de lectura, escritura y ejecución para el propietario, y permisos de lectura y ejecución para el grupo y otros usuarios
+                    -1,// tamaño inicial del directorio, que es -1 porque no tiene contenido aún
+                    0,// cantidad de enlaces inicial del directorio, que es 0 porque no tiene subdirectorios ni archivos aún
+                    0,// cantidad de bloques inicial del directorio, que es 0 porque no tiene contenido aún
+                    idPadre, // ID del directorio padre, que se pasa como parámetro a la función
                     System.currentTimeMillis(),
                     1);
 
@@ -136,7 +139,10 @@ public class Directorios {
             return nuevoID;
         }
     }
-
+    /*
+     * funcion: crea un nuevo archivo en el disco virtual y lo registra en el directorio padre.
+     * Salida: el ID del nuevo archivo creado.
+     */
     public static int crearArchivo(
             discoVirtual disco,
             int idPadre,
@@ -199,7 +205,10 @@ public class Directorios {
         }
     }
 
-    // Decodifica un arreglo de bytes en un mapa de entradas de directorio.
+   /*
+     * funcion: lee el contenido de un directorio en el disco virtual.
+     * Salida: un mapa con el nombre de cada entrada y su ID correspondiente.
+     */
     public static Map<String, Integer> leer(
             discoVirtual disco, int id) throws IOException {
 
@@ -231,7 +240,10 @@ public class Directorios {
         }
     }
 
-    // se encarga de guardar si hay nuevo contenido reserva mas
+    /*
+     * funcion: guarda el contenido de un directorio en el disco virtual.
+     * Salida: sin salida.
+     */
     public static void guardar(
             discoVirtual disco,
             int id,
@@ -254,6 +266,10 @@ public class Directorios {
         }
     }
 
+    /*
+     * funcion: elimina una entrada de un directorio en el disco virtual.
+     * Salida: sin salida.
+     */
     public static void eliminarEntrada(
             discoVirtual disco,
             int idPadre,
@@ -298,6 +314,10 @@ public class Directorios {
         }
     }
 
+    /*
+     * funcion: mueve una entrada de un directorio a otro en el disco virtual.
+     * Salida: sin salida.
+     */
     public static void moverEntrada(
             discoVirtual disco,
             int idPadreOrigen,
@@ -338,14 +358,14 @@ public class Directorios {
             FCB elemento = FCB.leer(disco, idElemento);
             if (elemento.tipo() != FCB.ARCHIVO
                     && elemento.tipo() != FCB.DIRECTORIO) {
-                throw new IOException("No se puede mover este tipo de elemento");
+                throw new IOException("No se puede mover este tipo de elemento a otro directorio");
             }
             if (elemento.tipo() == FCB.DIRECTORIO
                     && contieneDirectorio(disco, idElemento, idPadreDestino)) {
                 throw new IOException(
                         "No se puede mover un directorio dentro de sí mismo");
             }
-
+            // aca se guarda el padre anterior del elemento que se va a mover, se actualiza el padre del elemento con el nuevo ID del directorio destino y se guarda el FCB actualizado en el disco virtual. Luego, se actualizan los mapas de entradas de los directorios origen y destino, y se guardan en el disco virtual. Si ocurre algún error durante este proceso, se intenta recuperar el estado original de los directorios y del FCB del elemento movido.
             int padreAnterior = elemento.padre();
             FCB actualizado = elemento.actualizarPadre(idPadreDestino);
             VolumeControlBlock vcb = disco.leerVCB();
@@ -376,7 +396,7 @@ public class Directorios {
                     try {
                         guardar(disco, idPadreDestino, destinoOriginal);
                     } catch (IOException fallo) {
-                        errorRecuperacion = fallo;
+
                     }
                     try {
                         guardar(disco, idPadreOrigen, origenOriginal);
@@ -408,7 +428,10 @@ public class Directorios {
             disco.sincronizar();
         }
     }
-
+      /*
+     * funcion: valida que un nombre no sea vacío ni contenga caracteres inválidos.
+     * Salida: sin salida.
+     */
     private static void validarNombreEntrada(String nombre) throws IOException {
         if (nombre.isBlank()
                 || nombre.contains("/")
@@ -418,7 +441,10 @@ public class Directorios {
             throw new IOException("Nombre inválido");
         }
     }
-
+       /*
+     * funcion: valida si un directorio contiene a otro dentro de su jerarquía.
+     * Salida: true si el directorio contiene al buscado, false en caso contrario.
+     */
     private static boolean contieneDirectorio(
             discoVirtual disco,
             int idDirectorio,

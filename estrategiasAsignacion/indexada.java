@@ -16,6 +16,10 @@ public class indexada implements EstrategiaAsignacion {
 
     private static final int BYTES_REFERENCIA = Long.BYTES;
 
+    /*
+     * funcion: calcula los bloques de datos necesarios más el bloque índice.
+     * Salida: la cantidad total de bloques necesarios.
+     */
     @Override
     public int calcularBloques(int longitud, int tamañoBloque) {
         validarTamaño(tamañoBloque);
@@ -32,6 +36,10 @@ public class indexada implements EstrategiaAsignacion {
         return datos + 1; // Incluye el bloque índice.
     }
 
+    /*
+     * funcion: reserva un bloque índice y los bloques de datos que referenciará.
+     * Salida: el bloque índice asignado, o -1 si la cantidad es cero.
+     */
     @Override
     public long reservar(discoVirtual disco, int cantidad) throws IOException {
         synchronized (disco) {
@@ -75,6 +83,10 @@ public class indexada implements EstrategiaAsignacion {
         }
     }
 
+    /*
+     * funcion: escribe los datos en los bloques de datos referenciados por el índice.
+     * Salida: sin salida.
+     */
     @Override
     public void escribir(discoVirtual disco, long indice, int cantidad, byte[] datos)
             throws IOException {
@@ -106,6 +118,10 @@ public class indexada implements EstrategiaAsignacion {
         }
     }
 
+    /*
+     * funcion: lee los datos usando el bloque índice para ubicar los bloques de datos.
+     * Salida: los bytes almacenados en el archivo o directorio.
+     */
     @Override
     public byte[] leer(discoVirtual disco, FCB fcb) throws IOException {
         synchronized (disco) {
@@ -135,6 +151,10 @@ public class indexada implements EstrategiaAsignacion {
         }
     }
 
+    /*
+     * funcion: libera el bloque índice y los bloques de datos asociados.
+     * Salida: sin salida.
+     */
     @Override
     public void liberar(discoVirtual disco, long indice, int cantidad) throws IOException {
         synchronized (disco) {
@@ -150,7 +170,10 @@ public class indexada implements EstrategiaAsignacion {
         }
     }
 
-    /** Devuelve índice seguido de bloques de datos, validando referencias y bitmap. */
+    /*
+     * funcion: obtiene y valida los bloques referenciados por el bloque índice.
+     * Salida: la lista con el índice seguido de los bloques de datos.
+     */
     public List<Long> bloquesArchivo(discoVirtual disco, long indice, int cantidad)
             throws IOException {
         VolumeControlBlock vcb = disco.leerVCB();
@@ -179,11 +202,19 @@ public class indexada implements EstrategiaAsignacion {
         return List.copyOf(resultado);
     }
 
+    /*
+     * funcion: calcula cuántas referencias caben en un bloque índice.
+     * Salida: la cantidad de referencias posibles.
+     */
     private static int capacidadIndice(int tamañoBloque) {
         validarTamaño(tamañoBloque);
         return tamañoBloque / BYTES_REFERENCIA;
     }
 
+    /*
+     * funcion: valida que el tamaño de bloque sea compatible con las referencias.
+     * Salida: sin salida.
+     */
     private static void validarTamaño(int tamañoBloque) {
         if (tamañoBloque <= 0 || tamañoBloque % BYTES_REFERENCIA != 0) {
             throw new IllegalArgumentException("Tamaño de bloque incompatible con referencias indexadas");

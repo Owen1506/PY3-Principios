@@ -11,7 +11,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.Map;
-
+// clase para manejar el disco virtual, contiene metodos para crear, abrir, formatear, leer y escribir en el disco virtual
 public class discoVirtual implements AutoCloseable {
 
     private String Nombre;
@@ -25,18 +25,17 @@ public class discoVirtual implements AutoCloseable {
     private static final int INICIO_PARTICION_LBA = 8;
     private static final int BLOQUES_FCB = 32;
 
+    /*
+     * funcion: crea un disco virtual con el nombre y tamaño indicados.
+     * Salida: sin salida.
+     */
     public void crearDisco(String Nombre, long TamañoMB)
             throws IOException {
         crearDisco(Nombre, TamañoMB, null);
     }
-
     /*
-     * ¿Qué hace?
-     * Crea el archivo físico que representa
-     * la unidad de almacenamiento virtual.
-     *
-     * ¿Quién lo llama?
-     * crearDisco() y formatear().
+     * funcion: crea el archivo físico del disco virtual con el nombre y tamaño indicados.
+     * Salida: sin salida.
      */
     private synchronized void crearDisco(
             String Nombre,
@@ -45,7 +44,7 @@ public class discoVirtual implements AutoCloseable {
 
         if (disco != null) {
             throw new IllegalStateException(
-                    "Ya existe un disco abierto");
+                    "Ya existe un disco abierto con este objeto  " + this.Nombre);
         }
 
         if (Nombre == null || Nombre.isBlank()) {
@@ -63,25 +62,18 @@ public class discoVirtual implements AutoCloseable {
                 : directorio.resolve(Nombre);
 
         long tamañoBytes;
-
         try {
 
             tamañoBytes = Math.multiplyExact(
                     TamañoMB, 1024L * 1024L);
-
         } catch (ArithmeticException e) {
-
             throw new IllegalArgumentException(
                     "El tamaño del disco es demasiado grande", e);
         }
-
         // Crear únicamente si el archivo no existe.
         Files.createFile(archivo);
-
         RandomAccessFile nuevo = null;
-
-        try {
-
+        try {// Abrir el archivo y establecer su tamaño.
             nuevo = new RandomAccessFile(
                     archivo.toFile(), "rw");
 
@@ -98,7 +90,7 @@ public class discoVirtual implements AutoCloseable {
                 }
             }
 
-            try {
+            try {// Borrar el archivo si hubo un error.
 
                 Files.deleteIfExists(archivo);
 
@@ -115,6 +107,10 @@ public class discoVirtual implements AutoCloseable {
         this.disco = nuevo;
     }
 
+   /*
+     * funcion: abre un disco virtual existente y valida su MBR y su VCB.
+     * Salida: sin salida.
+     */
     public void abrirDisco(String nombre)
             throws IOException {
 
@@ -130,7 +126,7 @@ public class discoVirtual implements AutoCloseable {
                     "El disco virtual no existe");
         }
 
-        RandomAccessFile abierto = new RandomAccessFile(archivo, "rw");
+        RandomAccessFile abierto = new RandomAccessFile(archivo, "rw"); // Abrir el disco virtual para lectura y escritura.
 
         try {
             // Comprobar que contiene un MBR reconocible.
@@ -138,14 +134,14 @@ public class discoVirtual implements AutoCloseable {
 
             if (mbr.getParticion().getFinBytes() > abierto.length()) {
                 throw new IOException(
-                        "La particion supera el tamaño del disco");
+                        "La particion supera el tamaño del disco virtual");
             }
 
             // Comprobar el VCB del File System.
-            long inicio = mbr.getParticion().getInicioBytes();
+            long inicio = mbr.getParticion().getInicioBytes(); // inicio de la particion para leer el VCB, que se encuentra 512 bytes despues del inicio de la particion
 
             VolumeControlBlock.leer(
-                    abierto, inicio + TAMAÑO_SECTOR);
+                    abierto, inicio + TAMAÑO_SECTOR); //recopila la informacion del VCB para verificar que el disco virtual contiene un VCB valido
 
         } catch (IOException | RuntimeException e) {
             abierto.close();
@@ -156,7 +152,10 @@ public class discoVirtual implements AutoCloseable {
         this.Tamaño = abierto.length();
         this.disco = abierto;
     }
-
+    /*
+     * funcion: formatea un disco virtual con el tamaño de bloque y la estrategia indicados.
+     * Salida: sin salida.
+     */
     public void formatear(String nombre,
             long tamañoMB,
             int tamañoBloque,
@@ -164,14 +163,20 @@ public class discoVirtual implements AutoCloseable {
         formatear(nombre, tamañoMB, tamañoBloque, estrategia, null, null);
     }
 
-    // secuencial por defecto
+    /*
+     * funcion: formatea un disco usando la estrategia secuencial por defecto.
+     * Salida: sin salida.
+     */
     public static void formatear(Path archivo, long tamañoMB, int tamañoBloque,
             char[] contraseña, boolean reemplazar) throws IOException {
 
         formatear(archivo, tamañoMB, tamañoBloque, 1, contraseña, reemplazar);
     }
 
-    // sobrecarga para indicar la enlazada
+    /*
+     * funcion: formatea un disco con la estrategia de asignación indicada.
+     * Salida: sin salida.
+     */
     public static void formatear(Path archivo, long tamañoMB, int tamañoBloque,
             int estrategia, char[] contraseña, boolean reemplazar) throws IOException {
 
@@ -182,12 +187,10 @@ public class discoVirtual implements AutoCloseable {
         prepararImagen(archivo, tamañoMB, tamañoBloque,
                 estrategia, contraseña, reemplazar);
     }
-
-    public static void reformatear(Path archivo, long tamañoMB,
-            int tamañoBloque, int estrategia) throws IOException {
-        prepararImagen(archivo, tamañoMB, tamañoBloque, estrategia, null, true);
-    }
-
+    /*
+     * funcion: prepara la imagen del disco en un archivo temporal y luego la mueve al destino final.
+     * Salida: sin salida.
+     */
     private static void prepararImagen(Path archivo, long tamañoMB, int tamañoBloque,
             int estrategia, char[] contraseña, boolean reemplazar) throws IOException {
         Path destino = archivo.toAbsolutePath();
@@ -213,6 +216,10 @@ public class discoVirtual implements AutoCloseable {
         }
     }
 
+    /*
+     * funcion: escribe el MBR, el Boot Control Block, el VCB, el bitmap y la raíz del sistema de archivos.
+     * Salida: sin salida.
+     */
     private void formatear(String nombre, long tamañoMB, int tamañoBloque,
             int estrategia, Path directorio, char[] contraseña) throws IOException {
 
@@ -249,7 +256,7 @@ public class discoVirtual implements AutoCloseable {
 
         try {
             tamañoBytes = Math.multiplyExact(
-                    tamañoMB, 1024L * 1024L);
+                    tamañoMB, 1024L * 1024L); // para convertir de MB a bytes
         } catch (ArithmeticException e) {
             throw new IllegalArgumentException(
                     "Tamaño demasiado grande");
@@ -346,13 +353,9 @@ public class discoVirtual implements AutoCloseable {
         disco.getFD().sync();
     }
 
-    /*
-     * ¿Qué hace?
-     * Inicializa los FCB y contenidos necesarios
-     * para el funcionamiento del sistema de archivos.
-     *
-     * ¿Quién lo llama?
-     * formatear().
+ /*
+     * funcion: crea los registros iniciales de la raíz, HOME, usuarios y grupos del sistema de archivos.
+     * Salida: sin salida.
      */
     private void inicializarRaiz(
             VolumeControlBlock vcb,
@@ -411,12 +414,9 @@ public class discoVirtual implements AutoCloseable {
                 Grupos.crearRoot());
     }
 
-    /*
-     * ¿Qué hace?
-     * Crea un FCB inicial sin bloques asignados.
-     *
-     * ¿Quién lo llama?
-     * inicializarRaiz().
+  /*
+     * funcion: crea y escribe un FCB inicial con los datos indicados.
+     * Salida: sin salida.
      */
     private void escribirRegistroInicial(
             VolumeControlBlock vcb,
@@ -441,12 +441,18 @@ public class discoVirtual implements AutoCloseable {
         nuevo.escribir(
                 this, vcb, particion, id);
     }
-
+    /*
+     * funcion: lee el MBR del disco virtual abierto.
+     * Salida: el MBR con la información de la partición.
+     */
     public MBR leerMBR() throws IOException {
         verificarAbierto();
         return MBR.leer(disco);
     }
-
+    /*
+     * funcion: lee el Boot Control Block del disco virtual abierto.
+     * Salida: el Boot Control Block de la partición.
+     */
     public BootControlBlock leerBootControlBlock()
             throws IOException {
 
@@ -456,7 +462,10 @@ public class discoVirtual implements AutoCloseable {
 
         return BootControlBlock.leer(disco, particion);
     }
-
+      /*
+     * funcion: lee el Volume Control Block del disco virtual abierto.
+     * Salida: el Volume Control Block del sistema de archivos.
+     */
     public VolumeControlBlock leerVCB()
             throws IOException {
 
@@ -468,10 +477,13 @@ public class discoVirtual implements AutoCloseable {
                 disco,
                 particion.getInicioBytes() + TAMAÑO_SECTOR);
     }
-
+    /*
+     * funcion: lee una cantidad de bytes desde una posición del disco virtual.
+     * Salida: los bytes leídos.
+     */
     public synchronized byte[] leer(
-            long posicion,
-            int cantidad) throws IOException {
+            long posicion,// desde donde se quiere leer
+            int cantidad) throws IOException {// cuantos bytes se quieren leer
 
         verificarRango(posicion, cantidad);
 
@@ -483,9 +495,13 @@ public class discoVirtual implements AutoCloseable {
         return datos;
     }
 
+    /*
+     * funcion: escribe datos en el disco virtual desde una posición indicada.
+     * Salida: sin salida.
+     */
     public synchronized void escribir(
-            long posicion,
-            byte[] datos) throws IOException {
+            long posicion,// desde donde se quiere escribir iniico del bloque
+            byte[] datos) throws IOException { // cuantos bytes se quieren escribir
 
         if (datos == null) {
 
@@ -495,17 +511,23 @@ public class discoVirtual implements AutoCloseable {
 
         verificarRango(posicion, datos.length);
 
-        disco.seek(posicion);
-        disco.write(datos);
+        disco.seek(posicion);// se posiciona en el inicio del bloque donde se quiere escribir
+        disco.write(datos); // se escriben los datos en el disco virtual
     }
-
+    /*
+     * funcion: verifica que el disco virtual esté abierto.
+     * Salida: sin salida.
+     */
     private void verificarAbierto() {
         if (disco == null) {
             throw new IllegalStateException(
                     "No existe un disco abierto");
         }
     }
-
+    /*
+     * funcion: verifica que una posición y cantidad estén dentro de los límites del disco.
+     * Salida: sin salida.
+     */
     private void verificarRango(long posicion, long cantidad) {
 
         verificarAbierto();
@@ -520,18 +542,33 @@ public class discoVirtual implements AutoCloseable {
         }
     }
 
+    /*
+     * funcion: devuelve el nombre del disco virtual.
+     * Salida: el nombre del disco.
+     */
     public String getNombre() {
         return Nombre;
     }
 
+    /*
+     * funcion: devuelve el tamaño del disco virtual.
+     * Salida: el tamaño en bytes.
+     */
     public long getTamaño() {
         return Tamaño;
     }
-
+    /*
+     * funcion: devuelve la tabla de archivos abiertos compartida por las terminales.
+     * Salida: la tabla de archivos abiertos del disco.
+     */
     public TablaArchivosAbiertos getTablaArchivosAbiertos() {
         return tablaArchivosAbiertos;
     }
 
+    /*
+     * funcion: cierra el archivo físico del disco virtual.
+     * Salida: sin salida.
+     */
     @Override
     public void close() throws IOException {
         if (disco != null) {
@@ -540,6 +577,10 @@ public class discoVirtual implements AutoCloseable {
         }
     }
 
+    /*
+     * funcion: lee el bitmap del disco virtual para reconocer bloques ocupados y libres.
+     * Salida: el arreglo de bytes del bitmap.
+     */
     // se encarga de leer el bitmap del disco virutal, para reconocer bloques
     // ocupados y libres
     public byte[] leerBitMap() throws IOException {
@@ -555,6 +596,10 @@ public class discoVirtual implements AutoCloseable {
         return leer(posicionBitmap, cantidadBytes);
     }
 
+    /*
+     * funcion: guarda el bitmap en el disco virtual validando su tamaño.
+     * Salida: sin salida.
+     */
     public void guardarBitmap(byte[] datos) throws IOException {
         VolumeControlBlock vcb = leerVCB();// se obtiene el VCB del disco virtual
         long inicioParticion = leerMBR().getParticion().getInicioBytes();// se obtiene la posicion de inicio de la
@@ -570,6 +615,10 @@ public class discoVirtual implements AutoCloseable {
         escribir(posicionBitmap, datos);
     }
 
+    /*
+     * funcion: guarda el Volume Control Block en el disco virtual.
+     * Salida: sin salida.
+     */
     // se encarga de guardar el VCB en el disco virtual
     private void GuardarVCB(VolumeControlBlock vcb) throws IOException {
         verificarAbierto();// se verifica que el disco virtual este abierto para poder escribir en el
@@ -580,11 +629,8 @@ public class discoVirtual implements AutoCloseable {
     }
 
     /*
-     * ¿Qué hace?
-     * Reserva bloques contiguos y actualiza el disco.
-     *
-     * ¿Quién lo llama?
-     * La creación o modificación de archivos y directorios.
+     * funcion: reserva bloques contiguos y actualiza el disco.
+     * Salida: el primer bloque reservado.
      */
     public synchronized long reservarBloques(int cantidad)
             throws IOException {
@@ -592,6 +638,10 @@ public class discoVirtual implements AutoCloseable {
         return obtenerEstrategia().reservar(this, cantidad);
     }
 
+    /*
+     * funcion: fuerza la escritura de los cambios al almacenamiento físico.
+     * Salida: sin salida.
+     */
     public synchronized void sincronizar()
             throws IOException {
 
@@ -600,6 +650,10 @@ public class discoVirtual implements AutoCloseable {
         disco.getFD().sync();
     }
 
+    /*
+     * funcion: libera bloques contiguos y actualiza el disco virtual.
+     * Salida: sin salida.
+     */
     // Se encarga de liberar bloque contiguos y actualizar el disco virtual
     public synchronized void liberarBloques(
             long inicio,
@@ -608,6 +662,10 @@ public class discoVirtual implements AutoCloseable {
         obtenerEstrategia().liberar(this, inicio, cantidad);
     }
 
+    /*
+     * funcion: calcula la posición en bytes de un bloque del disco virtual.
+     * Salida: la posición del bloque dentro del archivo .fs.
+     */
     // Se encarga de calcular la posición de un bloque en el disco virtual
     public long posicionBloque(long bloque)
             throws IOException {
@@ -624,17 +682,13 @@ public class discoVirtual implements AutoCloseable {
                 + bloque * vcb.getTamañoBloque();
     }
 
-    /*
-     * ¿Qué hace?
-     * Guarda el bitmap y actualiza el contador
-     * de bloques libres del volumen.
-     *
-     * ¿Quién lo llama?
-     * Las estrategias de asignación.
+/*
+     * funcion: actualiza el bitmap y la cantidad de bloques libres del disco virtual.
+     * Salida: sin salida.
      */
     public synchronized void actualizarBitmap(
-            byte[] mapa,
-            int variacion) throws IOException {
+            byte[] mapa, // bitmap del disco virtual
+            int variacion) throws IOException { // variacion puede ser positiva o negativa, si es positiva se suman bloques libres, si es negativa se restan bloques libres
 
         VolumeControlBlock vcb = leerVCB();
 
@@ -657,12 +711,9 @@ public class discoVirtual implements AutoCloseable {
         sincronizar();
     }
 
-    /*
-     * ¿Qué hace?
-     * Selecciona la estrategia configurada en el VCB.
-     *
-     * ¿Quién lo llama?
-     * Contenido y FCB.
+   /*
+     * funcion: devuelve la estrategia de asignación configurada en el VCB.
+     * Salida: la estrategia de asignación correspondiente.
      */
     public EstrategiaAsignacion obtenerEstrategia() throws IOException {
         switch (leerVCB().getEstrategiaAsignacion()) {

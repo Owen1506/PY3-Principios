@@ -4,15 +4,8 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 
-/*
- * ¿Qué hace?
- * Mantiene los archivos que están abiertos en un disco virtual.
- * Cada registro indica el FCB, la sesión que lo abrió y el modo de acceso.
- *
- * ¿Quién la usa?
- * discoVirtual conserva una tabla por disco; note, cat, viewFilesOpen,
- * viewFCB y Sesiones consultan o modifican esa misma tabla.
- */
+// Mantiene los archivos abiertos de un disco virtual, indicando el FCB,
+// la sesión que lo abrió y el modo de acceso.
 public final class TablaArchivosAbiertos {
 
     public enum Modo {
@@ -21,10 +14,18 @@ public final class TablaArchivosAbiertos {
 
         private final String nombre;
 
+        /*
+         * funcion: asigna el nombre legible al modo de acceso.
+         * Salida: sin salida.
+         */
         Modo(String nombre) {
             this.nombre = nombre;
         }
 
+        /*
+         * funcion: devuelve el nombre legible del modo de acceso.
+         * Salida: el nombre del modo.
+         */
         public String getNombre() {
             return nombre;
         }
@@ -36,12 +37,8 @@ public final class TablaArchivosAbiertos {
     private final List<Entrada> entradas = new ArrayList<>();
 
     /*
-     * ¿Qué hace?
-     * Registra una apertura. Para edición comprueba y registra en la misma
-     * operación, de modo que dos sesiones no puedan editar el mismo FCB.
-     *
-     * ¿Quién lo llama?
-     * note (edición) y cat (lectura).
+     * funcion: registra la apertura de un FCB por una sesión en un modo de acceso.
+     * Salida: sin salida.
      */
     public synchronized void abrir(int fcb, int sesion, Modo modo)
             throws IOException {
@@ -69,11 +66,8 @@ public final class TablaArchivosAbiertos {
     }
 
     /*
-     * ¿Qué hace?
-     * Elimina el registro de una apertura concreta.
-     *
-     * ¿Quién lo llama?
-     * note y cat al terminar.
+     * funcion: elimina el registro de una apertura concreta.
+     * Salida: sin salida.
      */
     public synchronized void cerrar(int fcb, int sesion, Modo modo) {
         entradas.removeIf(entrada -> entrada.fcb() == fcb
@@ -82,28 +76,41 @@ public final class TablaArchivosAbiertos {
     }
 
     /*
-     * ¿Qué hace?
-     * Elimina todos los registros de una sesión.
-     *
-     * ¿Quién lo llama?
-     * Sesiones al cerrar una sesión.
+     * funcion: elimina todos los registros de apertura de una sesión.
+     * Salida: sin salida.
      */
     public synchronized void liberarSesion(int sesion) {
         entradas.removeIf(entrada -> entrada.sesion() == sesion);
     }
 
+    /*
+     * funcion: devuelve una copia de las aperturas registradas.
+     * Salida: la lista de aperturas.
+     */
     public synchronized List<Entrada> listar() {
         return List.copyOf(entradas);
     }
 
+    /*
+     * funcion: cuenta las aperturas registradas.
+     * Salida: el total de aperturas.
+     */
     public synchronized int total() {
         return entradas.size();
     }
 
+    /*
+     * funcion: indica si un FCB está abierto por alguna sesión.
+     * Salida: true si está abierto, false en caso contrario.
+     */
     public synchronized boolean estaAbierto(int fcb) {
         return entradas.stream().anyMatch(entrada -> entrada.fcb() == fcb);
     }
 
+    /*
+     * funcion: obtiene las aperturas de un FCB concreto.
+     * Salida: la lista de aperturas de ese FCB.
+     */
     public synchronized List<Entrada> entradasDe(int fcb) {
         return entradas.stream()
                 .filter(entrada -> entrada.fcb() == fcb)

@@ -23,16 +23,28 @@ public class Usuarios {
 
     public record Cuenta(int id, String nombre, String nombreCompleto,
             int grupo, int home, byte[] sal, byte[] hash) {
+        /*
+         * funcion: verifica si una contraseña corresponde a la cuenta.
+         * Salida: true si la contraseña es correcta, false en caso contrario.
+         */
         public boolean verificarContraseña(char[] contraseña) throws IOException {
             return MessageDigest.isEqual(hash, derivar(contraseña, sal));
         }
     }
 
+    /*
+     * funcion: crea el contenido inicial del registro de usuarios con la cuenta root.
+     * Salida: los bytes serializados del registro de usuarios.
+     */
     static byte[] crearRoot(char[] contraseña) throws IOException {
         return serializar(List.of(crearCuenta(
                 ROOT, "root", "root", Grupos.ROOT, FCB.HOME_ROOT, contraseña)));
     }
 
+    /*
+     * funcion: lista las cuentas de usuario registradas en el disco virtual.
+     * Salida: la lista de cuentas.
+     */
     public static List<Cuenta> listar(discoVirtual disco) throws IOException {
 
         byte[] contenido = Contenido.leer(disco, FCB.USUARIOS);
@@ -64,6 +76,10 @@ public class Usuarios {
         return cuentas;
     }
 
+    /*
+     * funcion: lee una cuenta desde el flujo de datos actual.
+     * Salida: la cuenta leída.
+     */
     private static Cuenta leerCuenta(DataInputStream datos, boolean conNombreCompleto)
             throws IOException {
         int id = datos.readInt();
@@ -78,6 +94,10 @@ public class Usuarios {
         return new Cuenta(id, nombre, nombreCompleto, grupo, home, sal, hash);
     }
 
+    /*
+     * funcion: lee una cuenta con el formato antiguo del registro.
+     * Salida: la cuenta leída.
+     */
     private static Cuenta leerCuentaAntigua(DataInputStream datos, int id)
             throws IOException {
         String nombre = datos.readUTF();
@@ -90,6 +110,10 @@ public class Usuarios {
         return new Cuenta(id, nombre, nombre, grupo, home, sal, hash);
     }
 
+    /*
+     * funcion: busca una cuenta por su nombre de usuario.
+     * Salida: la cuenta encontrada.
+     */
     public static Cuenta buscar(discoVirtual disco, String nombre) throws IOException {
         if (nombre == null) {
             throw new IOException("Nombre de usuario inválido");
@@ -102,6 +126,10 @@ public class Usuarios {
         throw new IOException("Usuario inexistente: " + nombre);
     }
 
+    /*
+     * funcion: indica si existe un usuario con el nombre indicado.
+     * Salida: true si existe, false en caso contrario.
+     */
     public static boolean contiene(discoVirtual disco, String nombre)
             throws IOException {
         if (nombre == null) {
@@ -115,6 +143,10 @@ public class Usuarios {
         return false;
     }
 
+    /*
+     * funcion: busca una cuenta por su identificador.
+     * Salida: la cuenta encontrada.
+     */
     public static Cuenta buscarPorId(discoVirtual disco, int id) throws IOException {
         for (Cuenta cuenta : listar(disco)) {
             if (cuenta.id() == id) {
@@ -124,10 +156,18 @@ public class Usuarios {
         throw new IOException("Usuario inexistente: " + id);
     }
 
+    /*
+     * funcion: obtiene el nombre de usuario a partir de su identificador.
+     * Salida: el nombre del usuario.
+     */
     public static String nombre(discoVirtual disco, int id) throws IOException {
         return buscarPorId(disco, id).nombre();
     }
 
+    /*
+     * funcion: crea una nueva cuenta validando sus datos.
+     * Salida: la cuenta creada.
+     */
     public static Cuenta nuevaCuenta(
             int id,
             String nombre,
@@ -152,6 +192,10 @@ public class Usuarios {
                 contraseña);
     }
 
+    /*
+     * funcion: construye una cuenta generando su sal y su hash de contraseña.
+     * Salida: la cuenta creada.
+     */
     private static Cuenta crearCuenta(
             int id,
             String nombre,
@@ -172,6 +216,10 @@ public class Usuarios {
                 derivar(contraseña, sal));
     }
 
+    /*
+     * funcion: calcula el siguiente identificador de usuario disponible.
+     * Salida: el siguiente id de usuario.
+     */
     public static int siguienteId(discoVirtual disco) throws IOException {
         int maximo = ROOT;
         for (Cuenta cuenta : listar(disco)) {
@@ -183,6 +231,10 @@ public class Usuarios {
         return maximo + 1;
     }
 
+    /*
+     * funcion: agrega una nueva cuenta al registro de usuarios.
+     * Salida: sin salida.
+     */
     public static void agregar(discoVirtual disco, Cuenta nueva) throws IOException {
         synchronized (disco) {
             List<Cuenta> cuentas = listar(disco);
@@ -202,6 +254,10 @@ public class Usuarios {
         }
     }
 
+    /*
+     * funcion: actualiza la contraseña de una cuenta generando una nueva sal y hash.
+     * Salida: sin salida.
+     */
     public static void actualizarContraseña(
             discoVirtual disco,
             int id,
@@ -238,6 +294,10 @@ public class Usuarios {
         }
     }
 
+    /*
+     * funcion: indica si algún usuario pertenece al grupo indicado.
+     * Salida: true si el grupo tiene usuarios, false en caso contrario.
+     */
     public static boolean usaGrupo(discoVirtual disco, int idGrupo)
             throws IOException {
         for (Cuenta cuenta : listar(disco)) {
@@ -248,6 +308,10 @@ public class Usuarios {
         return false;
     }
 
+    /*
+     * funcion: valida que el nombre de un usuario sea correcto.
+     * Salida: sin salida.
+     */
     public static void validarNombre(String nombre) throws IOException {
         if (nombre == null
                 || !nombre.matches("[A-Za-z_][A-Za-z0-9._-]{0,31}")) {
@@ -256,6 +320,10 @@ public class Usuarios {
         }
     }
 
+    /*
+     * funcion: serializa una lista de cuentas en bytes.
+     * Salida: los bytes que representan las cuentas.
+     */
     private static byte[] serializar(List<Cuenta> cuentas) throws IOException {
         ByteArrayOutputStream bytes = new ByteArrayOutputStream();
         try (DataOutputStream datos = new DataOutputStream(bytes)) {
@@ -273,6 +341,10 @@ public class Usuarios {
         return bytes.toByteArray();
     }
 
+    /*
+     * funcion: deriva el hash de una contraseña usando PBKDF2 con la sal indicada.
+     * Salida: el hash derivado.
+     */
     private static byte[] derivar(char[] contraseña, byte[] sal) throws IOException {
         PBEKeySpec parametros = new PBEKeySpec(
                 contraseña, sal, ITERACIONES, BYTES_HASH * 8);

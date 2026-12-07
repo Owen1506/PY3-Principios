@@ -23,15 +23,9 @@ import comandos.su;
 import comandos.touch;
 import comandos.useradd;
 import comandos.viewBitmap;
-import comandos.viewBlock;
 import comandos.viewFCB;
 import comandos.viewFCBs;
-import comandos.viewFileBlocks;
 import comandos.viewFilesOpen;
-import comandos.viewGroups;
-import comandos.viewMBR;
-import comandos.viewUsers;
-import comandos.viewVCB;
 import comandos.whereis;
 import comandos.whoami;
 import java.io.IOException;
@@ -42,6 +36,10 @@ import java.util.Scanner;
 
 public class terminal {
 
+    /*
+     * funcion: inicia la terminal, abre el disco y ejecuta el bucle de comandos.
+     * Salida: sin salida.
+     */
     public static void iniciar(String[] argumentos) throws IOException {
         Scanner entrada = new Scanner(System.in);
 
@@ -52,6 +50,10 @@ public class terminal {
         }
     }
 
+    /*
+     * funcion: abre un disco existente o solicita crear uno nuevo.
+     * Salida: el disco virtual listo para usarse.
+     */
     private static discoVirtual iniciarDisco(Scanner entrada, String[] argumentos)
             throws IOException {
 
@@ -102,6 +104,10 @@ public class terminal {
         }
     }
 
+    /*
+     * funcion: solicita un nombre de disco con extensión .fs.
+     * Salida: la ruta del archivo del disco.
+     */
     private static Path solicitarNombreDisco(Scanner entrada) throws IOException {
         while (true) {
             System.out.print("Nombre del disco (.fs): ");
@@ -118,6 +124,10 @@ public class terminal {
         }
     }
 
+    /*
+     * funcion: ejecuta el bucle principal de lectura y despacho de comandos.
+     * Salida: sin salida.
+     */
     private static void ejecutarBucle(Scanner entrada, Sesiones sesiones)
             throws IOException {
 
@@ -197,20 +207,8 @@ public class terminal {
                         new viewFCBs(contexto).ejecutar(argumentos);
                     case "viewfilesopen" ->
                         new viewFilesOpen(contexto).ejecutar(argumentos);
-                    case "viewmbr" ->
-                        new viewMBR(contexto).ejecutar(argumentos);
-                    case "viewvcb" ->
-                        new viewVCB(contexto).ejecutar(argumentos);
                     case "viewbitmap" ->
                         new viewBitmap(contexto).ejecutar(argumentos);
-                    case "viewusers" ->
-                        new viewUsers(contexto).ejecutar(argumentos);
-                    case "viewgroups" ->
-                        new viewGroups(contexto).ejecutar(argumentos);
-                    case "viewblock" ->
-                        new viewBlock(contexto).ejecutar(argumentos);
-                    case "viewfileblocks" ->
-                        new viewFileBlocks(contexto).ejecutar(argumentos);
                     case "whereis" ->
                         new whereis(contexto).ejecutar(argumentos);
                     case "chmod" ->
@@ -249,6 +247,10 @@ public class terminal {
         }
     }
 
+    /*
+     * funcion: muestra la lista de comandos disponibles en la terminal.
+     * Salida: sin salida.
+     */
     private static void mostrarAyuda() {
         System.out.println("Comandos disponibles:");
         System.out.println("  mkdir <nombre> [nombre...]");
@@ -265,13 +267,7 @@ public class terminal {
         System.out.println("  viewFCB <ruta>");
         System.out.println("  viewFCBs");
         System.out.println("  viewFilesOpen");
-        System.out.println("  viewMBR");
-        System.out.println("  viewVCB");
         System.out.println("  viewBitmap [bloque_inicial] [cantidad]");
-        System.out.println("  viewUsers");
-        System.out.println("  viewGroups");
-        System.out.println("  viewBlock <bloque> [cantidad]");
-        System.out.println("  viewFileBlocks <archivo>");
         System.out.println("  whereis <nombre> [ruta]");
         System.out.println("  chmod <permisos> <ruta>");
         System.out.println("  chown [-R] <usuario> <ruta>");
