@@ -10,18 +10,25 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.Scanner;
 
+/*
+ * funcion: implementa el comando note, un editor de texto para archivos del disco virtual.
+ * Salida: sin salida; modifica el contenido del archivo y devuelve el control a la terminal.
+ */
 public class EditorTexto {
 
     // Carácter que envía la consola al presionar Ctrl+X.
     private static final char CTRL_X = '\u0018';
 
+    private static final String SEPARADOR = "============================================================";
+
+    private static final String SEPARADOR_FINO = "------------------------------------------------------------";
+
     /*
-     * ¿Qué hace? Edita un archivo de texto existente.
-     * ¿Quién lo llama? terminal.java mediante el comando note.
-     * Devuelve los argumentos de "sesion" si el usuario solicitó cambiar
-     * de sesión desde el editor. Al salir normalmente devuelve null.
+     * funcion: abre un archivo, muestra su contenido numerado y permite editarlo
+     * línea por línea.
+     * Salida: sin salida.
      */
-    public static String[] editar(ContextoTerminal contexto, String[] argumentos)
+    public static void editar(ContextoTerminal contexto, String[] argumentos)
             throws IOException {
 
         if (argumentos == null || argumentos.length != 1) {
@@ -62,25 +69,28 @@ public class EditorTexto {
             StringBuilder borrador = new StringBuilder(original);
             Scanner entrada = contexto.getEntrada();
 
-            System.out.println("Archivo: " + argumentos[0]);
-            System.out.println(original);
-            System.out.println("Escriba para agregar líneas.");
-            System.out.println(":vaciar borra el texto del borrador.");
-            System.out.println("Ctrl+X cierra el editor (:salir también es válido).");
-            System.out.println(":sesion usar <id> cierra el editor y solicita otra sesión.");
+            mostrarCabecera(argumentos[0], borrador.toString());
+            mostrarContenido(borrador.toString());
 
             while (entrada.hasNextLine()) {
+                System.out.print(promptLinea(borrador.toString()));
                 String linea = entrada.nextLine();
-                boolean salir = esSalida(linea);
 
-                if (salir || linea.startsWith(":sesion ")) {
+                if (esSalida(linea)) {
                     boolean hayCambios = !original.contentEquals(borrador);
 
                     if (hayCambios) {
-                        System.out.print("Escriba guardar o descartar: ");
+                        System.out.println();
+                        System.out.println(SEPARADOR_FINO);
+                        System.out.println(" Hay cambios sin guardar.");
+                        System.out.print(" Escriba guardar o descartar: ");
 
                         if (!entrada.hasNextLine()) {
-                            break;
+                            System.out.println();
+                            System.out.println(
+                                    "[!] Fin de entrada. "
+                                            + "Se conserva la última versión guardada.");
+                            return;
                         }
 
                         String decision = entrada.nextLine().strip();
@@ -90,55 +100,138 @@ public class EditorTexto {
                                 byte[] datos = borrador.toString()
                                         .getBytes(StandardCharsets.UTF_8);
                                 Contenido.guardar(disco, idArchivo, datos);
-                                System.out.println("Archivo guardado");
+                                System.out.printf(
+                                        "[OK] Archivo guardado (%d bytes).%n",
+                                        datos.length);
                             } catch (IOException error) {
-                                System.out.println("No se pudo guardar: " + error.getMessage());
-                                System.out.println("El editor sigue abierto.");
+                                System.out.println(
+                                        "[!] No se pudo guardar: "
+                                                + error.getMessage());
+                                System.out.println(
+                                        "    El editor sigue abierto.");
                                 continue;
                             }
                         } else if (decision.equalsIgnoreCase("descartar")) {
-                            System.out.println("Cambios descartados");
+                            System.out.println("[--] Cambios descartados.");
                         } else {
-                            System.out.println("Decisión inválida. El editor sigue abierto.");
+                            System.out.println(
+                                    "[!] Decisión inválida. "
+                                            + "El editor sigue abierto.");
                             continue;
                         }
+                    } else {
+                        System.out.println();
+                        System.out.println("[OK] Sin cambios. Saliendo del editor.");
                     }
 
-                    if (salir) {
-                        return null;
-                    }
-
-                    return linea.substring(":sesion ".length()).strip().split("\\s+");
+                    return;
                 }
 
                 if (linea.equals(":vaciar")) {
                     borrador.setLength(0);
-                } else {
-                    if (borrador.length() > 0
-                            && borrador.charAt(borrador.length() - 1) != '\n') {
-                        borrador.append('\n');
-                    }
-                    borrador.append(linea).append('\n');
+                    System.out.println("[--] Borrador vaciado.");
+                    mostrarContenido(borrador.toString());
+                    continue;
                 }
+
+                if (borrador.length() > 0
+                        && borrador.charAt(borrador.length() - 1) != '\n') {
+                    borrador.append('\n');
+                }
+                borrador.append(linea).append('\n');
             }
 
-            System.out.println("Fin de entrada. Se conserva la última versión guardada.");
-            return null;
+            System.out.println();
+            System.out.println(
+                    "[!] Fin de entrada. "
+                            + "Se conserva la última versión guardada.");
         } finally {
             tabla.cerrar(idArchivo, sesion, TablaArchivosAbiertos.Modo.EDICION);
         }
     }
 
     /*
-     * ¿Qué hace?
-     * Reconoce la salida del editor mediante Ctrl+X. También acepta :salir
-     * y las representaciones textuales de la combinación para consolas que
-     * no entregan el carácter de control directamente.
+     * funcion: muestra la cabecera del editor con la ruta, el tamaño y las órdenes
+     * disponibles.
+     * Salida: sin salida.
+     */
+    private static void mostrarCabecera(String ruta, String contenido) {
+        int bytes = contenido.getBytes(StandardCharsets.UTF_8).length;
+        int lineas = contarLineas(contenido);
+
+        System.out.println(SEPARADOR);
+        System.out.println(" NOTE: " + ruta);
+        System.out.printf(" %d bytes | %d linea(s)%n", bytes, lineas);
+        System.out.println(" Ctrl+X sale | :vaciar borra el borrador");
+        System.out.println(SEPARADOR);
+    }
+
+    /*
+     * funcion: muestra el contenido del borrador con números de línea.
+     * Salida: sin salida.
+     */
+    private static void mostrarContenido(String contenido) {
+        if (contenido.isEmpty()) {
+            System.out.println("    (archivo vacío)");
+            System.out.println(SEPARADOR_FINO);
+            return;
+        }
+
+        String[] lineas = contenido.split("\\R", -1);
+        int total = lineas.length;
+
+        // El salto final no representa una línea adicional en pantalla.
+        if (contenido.endsWith("\n") && total > 0
+                && lineas[total - 1].isEmpty()) {
+            total--;
+        }
+
+        for (int i = 0; i < total; i++) {
+            System.out.printf("%4d | %s%n", i + 1, lineas[i]);
+        }
+
+        System.out.println(SEPARADOR_FINO);
+    }
+
+    /*
+     * funcion: construye el prompt de la siguiente línea del borrador.
+     * Salida: el texto del prompt.
+     */
+    private static String promptLinea(String contenido) {
+        return String.format("%4d > ", contarLineas(contenido) + 1);
+    }
+
+    /*
+     * funcion: cuenta las líneas reales de un texto, ignorando el salto final.
+     * Salida: el número de líneas.
+     */
+    private static int contarLineas(String texto) {
+        if (texto.isEmpty()) {
+            return 0;
+        }
+
+        int lineas = 1;
+        for (int i = 0; i < texto.length(); i++) {
+            if (texto.charAt(i) == '\n') {
+                lineas++;
+            }
+        }
+
+        if (texto.charAt(texto.length() - 1) == '\n') {
+            lineas--;
+        }
+
+        return lineas;
+    }
+
+    /*
+     * funcion: reconoce la salida del editor mediante Ctrl+X.
+     * Salida: true si debe cerrar el editor, false en caso contrario.
      */
     private static boolean esSalida(String linea) {
         String limpia = linea.strip();
         return linea.indexOf(CTRL_X) >= 0
-                || limpia.equals(":salir")
+
                 || limpia.equalsIgnoreCase("ctrl+x")
                 || limpia.equalsIgnoreCase("ctrl-x")
                 || limpia.equalsIgnoreCase("^X");

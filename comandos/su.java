@@ -43,22 +43,27 @@ public class su implements Comando {
     }
 
     /*
-     * ¿Qué hace? Comprueba la contraseña de la cuenta indicada.
-     * ¿Quién lo llama? su y Sesiones al retomar una sesión existente.
+     * funcion: comprueba la contraseña de la cuenta y repite la solicitud si es incorrecta.
+     * Salida: la cuenta autenticada.
      */
     public static Usuarios.Cuenta autenticar(
             ContextoTerminal contexto, String nombre) throws IOException {
 
         Usuarios.Cuenta cuenta = Usuarios.buscar(contexto.getDisco(), nombre);
-        char[] clave = contexto.leerContraseña("Contraseña");
 
-        try {
-            if (!cuenta.verificarContraseña(clave)) {
-                throw new IOException("Contraseña incorrecta");
+        while (true) {
+            char[] clave = contexto.leerContraseña("Contraseña");
+
+            try {
+                if (cuenta.verificarContraseña(clave)) {
+                    return cuenta;
+                }
+
+                System.out.println(
+                        "Error: Contraseña incorrecta. Intente nuevamente.");
+            } finally {
+                Arrays.fill(clave, '\0');
             }
-            return cuenta;
-        } finally {
-            Arrays.fill(clave, '\0');
         }
     }
 }

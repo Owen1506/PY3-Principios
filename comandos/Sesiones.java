@@ -35,18 +35,7 @@ public class Sesiones {
                     throw new IOException("Uso: sesion nueva [usuario]");
                 }
 
-                String nombre;
-                if (argumentos.length == 2) {
-                    nombre = argumentos[1];
-                } else {
-                    System.out.print("Usuario: ");
-                    if (!entrada.hasNextLine()) {
-                        throw new IOException("Entrada cancelada");
-                    }
-                    nombre = entrada.nextLine().strip();
-                }
-
-                abrir(nombre);
+                abrir(argumentos.length == 2 ? argumentos[1] : null);
             }
             case "cerrar" -> {
                 if (argumentos.length != 1) {
@@ -67,21 +56,46 @@ public class Sesiones {
         }
     }
 
+    /*
+     * funcion: solicita un usuario y repite el intento hasta autenticarlo.
+     * Salida: sin salida; registra la sesión activa cuando el login es correcto.
+     */
     private void abrir(String nombre) throws IOException {
-        if (nombre.isBlank()) {
-            throw new IOException("Debe indicar un usuario");
+        while (true) {
+            String usuario = nombre;
+
+            if (usuario == null) {
+                System.out.print("Usuario: ");
+                if (!entrada.hasNextLine()) {
+                    throw new IOException("Entrada cancelada");
+                }
+                usuario = entrada.nextLine().strip();
+            }
+
+            if (usuario.isBlank()) {
+                System.out.println("Error: Debe indicar un usuario");
+                nombre = null;
+                continue;
+            }
+
+            try {
+                // El contexto solo se registra si logra autenticar al usuario.
+                ContextoTerminal nueva =
+                        new ContextoTerminal(disco, -1, -1, -1, entrada);
+                new su(nueva).ejecutar(new String[] { usuario });
+
+                int id = siguienteId++;
+                nueva.setIdSesion(id);
+                abiertas.put(id, nueva);
+                idActivo = id;
+
+                System.out.println("Sesión activa: " + id);
+                return;
+            } catch (IOException error) {
+                System.out.println("Error: " + error.getMessage());
+                nombre = null;
+            }
         }
-
-        // El contexto solo se registra si su logra autenticar al usuario.
-        ContextoTerminal nueva = new ContextoTerminal(disco, -1, -1, -1, entrada);
-        new su(nueva).ejecutar(new String[] { nombre });
-
-        int id = siguienteId++;
-        nueva.setIdSesion(id);
-        abiertas.put(id, nueva);
-        idActivo = id;
-
-        System.out.println("Sesión activa: " + id);
     }
 
 }

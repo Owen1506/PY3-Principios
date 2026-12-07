@@ -229,13 +229,8 @@ public class terminal {
                         new whoami(contexto).ejecutar(argumentos);
                     case "sesion" -> sesiones.ejecutar(argumentos);
 
-                    case "note" -> {
-                        String[] solicitudSesion = EditorTexto.editar(contexto, argumentos);
-
-                        if (solicitudSesion != null) {
-                            sesiones.ejecutar(solicitudSesion);
-                        }
-                    }
+                    case "note" ->
+                        EditorTexto.editar(contexto, argumentos);
 
                     default ->
                         System.out.println(
@@ -281,7 +276,7 @@ public class terminal {
         System.out.println("  format (solo al iniciar: opción 1)");
         System.out.println("  help");
         System.out.println("  exit");
-        System.out.println("  sesion nueva [usuario] | listar | usar <id> | cerrar");
-        System.out.println("  note <archivo>");
+        System.out.println("  sesion nueva [usuario] | cerrar");
+        System.out.println("  note <archivo>  (Ctrl+X sale, :vaciar borra)");
     }
 }
