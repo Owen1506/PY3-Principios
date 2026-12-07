@@ -39,6 +39,6 @@ public class infoFS implements Comando {
                                 + volumen.getTamañoBloque() + " bytes");
                 System.out.println("Estrategia de asignación: "
                                 + volumen.getNombreEstrategiaAsignacion());
-                
+
         }
 }

@@ -178,19 +178,14 @@ public class format {
             System.out.println("Estrategia de asignación:");
             System.out.println("1. Secuencial");
             System.out.println("2. Enlazada");
-            System.out.println("3. Indexada (no disponible)");
+            System.out.println("3. Indexada");
 
             long opcion = leerEntero(entrada);
 
-            if (opcion == 1 || opcion == 2) {
+            if (opcion >= 1 && opcion <= 3) {
                 return (int) opcion;
             }
-
-            if (opcion == 3) {
-                System.out.println("Error: la estrategia indexada todavía no está implementada");
-            } else {
-                System.out.println("Error: estrategia inválida");
-            }
+            System.out.println("Error: estrategia inválida");
         }
     }
 
